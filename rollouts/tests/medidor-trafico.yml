@@ -1,0 +1,67 @@
+# ---------------------------------------------------------------------------
+# Instrumento de medicion del reparto de trafico.
+#
+# No forma parte de la aplicacion: es un Pod auxiliar que cada 10 segundos
+# envia 40 peticiones HTTP al Ingress (con el encabezado Host que declara el
+# Ingress) y cuenta cuantas respuestas fueron de la version 1.0 y cuantas de
+# la 2.0. El endpoint /version.txt lo define nginx dentro de cada imagen.
+#
+# Uso:
+#   kubectl apply -f rollouts/tests/medidor-trafico.yml
+#   kubectl logs -f deploy/medidor-trafico -n streetwear-rollouts
+#
+# El registro queda como una linea de tiempo: 100/0 antes del cambio,
+# 80/20, 60/40, 40/60, 20/80 y 0/100 al terminar la promocion.
+# ---------------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: medidor-trafico
+  namespace: streetwear-rollouts
+  labels:
+    app: medidor-trafico
+    udla/rol: herramienta-de-prueba
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: medidor-trafico
+  template:
+    metadata:
+      labels:
+        app: medidor-trafico
+    spec:
+      containers:
+        - name: medidor
+          image: httpd:alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+          args:
+            - |
+              ING="ingress-nginx-controller.ingress-nginx.svc.cluster.local"
+              echo "Medidor listo: 60 peticiones cada 20 s a http://streetwear.local/version.txt"
+              while true; do
+                c1=0
+                c2=0
+                i=0
+                while [ $i -lt 60 ]; do
+                  v=$(wget -q -O - --header="Host: streetwear.local" "http://$ING/version.txt" 2>/dev/null)
+                  if [ "$v" = "2.0" ]; then
+                    c2=$((c2+1))
+                  else
+                    c1=$((c1+1))
+                  fi
+                  i=$((i+1))
+                done
+                printf "%s  v1=%2d  v2=%2d  de 60 peticiones\n" "$(date +%H:%M:%S)" "$c1" "$c2"
+                sleep 5
+              done
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi

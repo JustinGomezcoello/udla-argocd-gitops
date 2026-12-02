@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Despliegue progresivo con Argo Rollouts - Taller 10% P2</title>
+<style>
+  @page { size: A4; margin: 17mm 15mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", "Calibri", Arial, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.55;
+    color: #1c1c1c;
+    margin: 0;
+  }
+  h1, h2, h3, h4 { font-family: "Segoe UI Semibold", "Calibri", Arial, sans-serif; color: #10243d; }
+  h1 { font-size: 20pt; margin: 0 0 4px 0; }
+  h2 {
+    font-size: 14pt;
+    margin: 26px 0 10px 0;
+    padding-bottom: 5px;
+    border-bottom: 2px solid #7f5af0;
+  }
+  h3 { font-size: 11.5pt; margin: 18px 0 6px 0; color: #23405f; }
+  h4 { font-size: 10.5pt; margin: 14px 0 5px 0; color: #23405f; }
+  p { margin: 0 0 9px 0; text-align: justify; }
+  ul, ol { margin: 0 0 10px 0; padding-left: 22px; }
+  li { margin-bottom: 3px; }
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 9pt;
+    background: #f1f3f5;
+    padding: 1px 4px;
+    border-radius: 3px;
+    color: #6b21a8;
+  }
+  pre {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 8.6pt;
+    line-height: 1.35;
+    background: #0d2440;
+    color: #e8eef6;
+    padding: 10px 12px;
+    border-radius: 5px;
+    overflow: hidden;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    margin: 8px 0 12px 0;
+    page-break-inside: avoid;
+  }
+  pre code { background: none; color: inherit; font-size: inherit; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px 0; font-size: 9.3pt; }
+  th, td { border: 1px solid #c9d2dc; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  tr { page-break-inside: avoid; }
+  .cover {
+    text-align: center;
+    padding: 40px 24px 30px 24px;
+    border: 1px solid #d7dee6;
+    border-top: 8px solid #7f5af0;
+    margin-bottom: 26px;
+  }
+  .cover .univ { font-size: 11pt; letter-spacing: 2px; font-weight: 600; color: #23405f; }
+  .cover .sub { font-size: 10pt; color: #555; margin-top: 2px; }
+  .cover h1 { margin-top: 26px; }
+  .cover .materia { font-size: 11pt; color: #333; margin-top: 8px; }
+  .cover .meta { margin-top: 26px; font-size: 9.5pt; color: #333; line-height: 1.8; }
+  .cover .repo { margin-top: 18px; font-size: 9pt; }
+  .kpi { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px 0; }
+  .kpi div {
+    flex: 1 1 30%;
+    border: 1px solid #d7dee6;
+    border-left: 3px solid #7f5af0;
+    padding: 8px 10px;
+    font-size: 9pt;
+    background: #fbfcfd;
+  }
+  .kpi b { display: block; font-size: 12.5pt; color: #10243d; }
+  figure { margin: 14px 0 20px 0; page-break-inside: avoid; }
+  figure img {
+    width: auto;
+    max-width: 100%;
+    max-height: 190mm;
+    margin: 0 auto;
+    border: 1px solid #cfd8e3;
+    border-radius: 4px;
+    display: block;
+  }
+  table.compact { font-size: 8.5pt; }
+  table.compact th, table.compact td { padding: 3px 6px; }
+  figcaption { font-size: 8.8pt; color: #4a4a4a; margin-top: 6px; line-height: 1.4; }
+  .note {
+    background: #f3eeff;
+    border-left: 4px solid #7f5af0;
+    padding: 9px 12px;
+    margin: 12px 0;
+    font-size: 9.6pt;
+  }
+  .warn {
+    background: #fff8e6;
+    border-left: 4px solid #e2a908;
+    padding: 9px 12px;
+    margin: 12px 0;
+    font-size: 9.6pt;
+  }
+  .ok { color: #1b7f3b; font-weight: 600; }
+  .pagebreak { page-break-before: always; }
+  footer { margin-top: 30px; font-size: 8.5pt; color: #777; text-align: center; }
+  .toc ol { margin-top: 6px; }
+  .doi { font-size: 8.6pt; color: #666; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="univ">UNIVERSIDAD DE LAS AM&Aacute;RICAS</div>
+  <div class="sub">Facultad de Ingenier&iacute;a y Ciencias Aplicadas</div>
+  <h1>Despliegue progresivo con Argo Rollouts</h1>
+  <div class="materia">Canary y Blue/Green sobre la aplicaci&oacute;n Streetwear, con promoci&oacute;n manual y rollback</div>
+  <div class="meta">
+    <b>Estudiante:</b> Justin Gomezcoello<br />
+    <b>Asignatura:</b> Procesos de Software &ndash; ISWZ3205<br />
+    <b>Actividad:</b> Taller Argo Rollouts 10 % P2<br />
+    <b>Modalidad:</b> Individual<br />
+    <b>Fecha:</b> 2 de diciembre de 2026
+  </div>
+  <div class="repo">Repositorio: https://github.com/JustinGomezcoello/udla-argocd-gitops</div>
+</div>
+
+<h2>Resumen</h2>
+<p>Este informe documenta la implementaci&oacute;n de <b>despliegue progresivo</b> (progressive delivery) con
+<b>Argo Rollouts</b> sobre la misma aplicaci&oacute;n web de streetwear utilizada en el taller anterior de GitOps con
+Argo CD. Se construyeron dos estrategias completas y verificables: un <b>canario</b> que entrega la versi&oacute;n
+nueva en incrementos de 20 % (20, 40, 60 y 80) con pausas de validaci&oacute;n y promoci&oacute;n manual, y un
+<b>Blue/Green</b> que levanta la versi&oacute;n nueva en un servicio de <i>preview</i> separado y solo cambia el
+tr&aacute;fico real cuando una persona lo aprueba.</p>
+<p>El reparto del tr&aacute;fico no es simulado: se instala NGINX Ingress y Argo Rollouts escribe el peso en la
+anotaci&oacute;n <code>canary-weight</code> de un Ingress clonado. Un pod medidor independiente env&iacute;a cientos de
+peticiones reales y cuenta cu&aacute;ntas respondi&oacute; la versi&oacute;n 1.0 y cu&aacute;ntas la 2.0, de modo que cada
+porcentaje queda demostrado con n&uacute;meros y no solo con la configuraci&oacute;n declarada. Finalmente se simula
+una falla (imagen inexistente <code>9.9.9</code>), se aborta la actualizaci&oacute;n y se vuelve a la versi&oacute;n
+anterior con <code>abort</code> y <code>undo</code>.</p>
+<p>El documento sigue el mismo nivel de detalle que el informe previo: cada comando se explica con <i>qu&eacute; hace</i>,
+<i>por qu&eacute; se hizo as&iacute;</i>, <i>qu&eacute; debe observarse</i> y <i>para qu&eacute; sirve</i>; cada manifiesto se
+desglosa campo por campo; y el Anexo A permite que otra persona clone el repositorio y reproduzca exactamente los
+mismos resultados. Todas las afirmaciones se respaldan con 31 capturas (Figuras 1 a 31).</p>
+
+<h2>Tabla de contenido</h2>
+<div class="toc">
+<ol>
+  <li>Introducci&oacute;n, contexto y objetivos</li>
+  <li>Fundamentos del despliegue progresivo</li>
+  <li>Arquitectura de la soluci&oacute;n</li>
+  <li>Preparaci&oacute;n del entorno (Figuras 1&ndash;7)</li>
+  <li>Anatom&iacute;a de los manifiestos, campo por campo</li>
+  <li>Demostraci&oacute;n Canary paso a paso (Figuras 8&ndash;23)</li>
+  <li>Demostraci&oacute;n Blue/Green paso a paso (Figuras 24&ndash;27)</li>
+  <li>Rollback: falla simulada, abort y undo (Figuras 28&ndash;31)</li>
+  <li>Incidencias encontradas y decisiones tomadas</li>
+  <li>Conclusiones y trabajo futuro</li>
+  <li>Anexo A. Gu&iacute;a de reproducci&oacute;n desde cero</li>
+  <li>Anexo B. Checklist de condiciones y entregables</li>
+  <li>Anexo C. &Iacute;ndice de evidencias</li>
+  <li>Anexo D. Glosario</li>
+  <li>Anexo E. Chuleta de comandos</li>
+</ol>
+</div>
+
+<h2>1. Introducci&oacute;n, contexto y objetivos</h2>
+
+<h3>1.1 Contexto</h3>
+<p>El taller anterior automatiz&oacute; la configuraci&oacute;n con Argo CD: un repositorio Git declaraba el estado
+deseado (Namespace, Deployment, Service, HPA e Ingress) y Argo CD lo reconciliaba contra un cl&uacute;ster
+<code>minikube</code>. Ese flujo resolvi&oacute; <b>c&oacute;mo</b> llevar el cl&uacute;ster al estado de Git, pero dej&oacute;
+abierta una pregunta de operaci&oacute;n: cuando se publica una versi&oacute;n nueva, &iquest;c&oacute;mo se reduce el riesgo de
+que un error afecte a todos los usuarios al mismo tiempo?</p>
+<p>Un <code>Deployment</code> de Kubernetes reemplaza pods de forma controlada, pero no ofrece una forma nativa de
+decidir &laquo;manda el 20 % del tr&aacute;fico a la versi&oacute;n nueva, espera, y luego decide&raquo;. Para eso existe
+<b>Argo Rollouts</b>, un controlador que reemplaza al Deployment con un recurso <code>Rollout</code> que a&ntilde;ade
+pasos, pausas, an&aacute;lisis autom&aacute;ticos y promoci&oacute;n/rollback expl&iacute;citos. Este taller implementa ese
+controlador sobre el mismo proyecto y la misma aplicaci&oacute;n.</p>
+
+<h3>1.2 Objetivos</h3>
+<ul>
+  <li><b>General:</b> implementar despliegue progresivo con Argo Rollouts sobre la aplicaci&oacute;n Streetwear,
+  demostrando canario con incrementos de 20 %, pausas, promoci&oacute;n manual y rollback.</li>
+  <li>Usar un recurso <code>Rollout</code> en lugar de un <code>Deployment</code>.</li>
+  <li>Configurar una estrategia <b>Canary</b> con pesos 20/40/60/80 y pausas entre etapas.</li>
+  <li>Configurar una estrategia <b>Blue/Green</b> con servicios <i>active</i> y <i>preview</i>.</li>
+  <li>Publicar <b>dos im&aacute;genes distintas</b> (v1.0 y v2.0) y verificar que el tr&aacute;fico cambia entre ellas.</li>
+  <li>Demostrar el <b>mecanismo de promoci&oacute;n manual</b> y un <b>rollback</b> tras simular un problema.</li>
+  <li>Dejar un repositorio y un anexo que permitan <b>reproducir todo desde cero</b>.</li>
+</ul>
+
+<h3>1.3 Alcance y relaci&oacute;n con el taller anterior</h3>
+<p>Se reutiliza el repositorio <code>udla-argocd-gitops</code> y se agregan carpetas nuevas sin modificar los
+artefactos del taller anterior:</p>
+<table class="compact">
+  <tr><th>Carpeta</th><th>Contenido</th></tr>
+  <tr><td><code>app/</code></td><td>Aplicaci&oacute;n v1.0 (se le a&ntilde;adi&oacute; <code>/version.txt</code> y la cabecera <code>X-App-Version</code>).</td></tr>
+  <tr><td><code>app-v2/</code></td><td>Copia de la aplicaci&oacute;n con identidad visual 2.0 (cinta violeta, acentos morados, <code>/version.txt</code> = 2.0).</td></tr>
+  <tr><td><code>rollouts/</code></td><td>Namespace, servicios, Ingress, los dos Rollouts y el medidor de tr&aacute;fico.</td></tr>
+  <tr><td><code>evidencias-rollouts/</code></td><td>Las 31 capturas usadas en este informe.</td></tr>
+  <tr><td><code>informe-rollouts/</code></td><td>Este documento (HTML y PDF).</td></tr>
+</table>
+<p>El taller anterior queda intacto en <code>k8s/</code>, <code>argocd/</code>, <code>evidencias/</code> e
+<code>informe/</code>, y su aplicaci&oacute;n sigue corriendo en el namespace <code>streetwear-lab</code>.</p>
+
+<h2>2. Fundamentos del despliegue progresivo</h2>
+
+<h3>2.1 Deployment frente a Rollout</h3>
+<p>Un <code>Deployment</code> y un <code>Rollout</code> comparten la misma base: ambos declaran una plantilla de pod y
+crean <b>ReplicaSets</b> versionados. La diferencia es el <b>controlador</b> que los interpreta. El controlador de
+Deployment solo conoce la estrategia <code>RollingUpdate</code> (reemplazar pods de a poco). El controlador de Argo
+Rollouts entiende una m&aacute;quina de estados con <b>pasos</b>, <b>pesos</b>, <b>pausas</b>, <b>an&aacute;lisis</b> y
+<b>promoci&oacute;n manual</b>. Por eso el cambio es casi transparente: la aplicaci&oacute;n se sigue empaquetando igual
+(imagen + puerto + sondas), pero la publicaci&oacute;n pasa a ser gradual y gobernable.</p>
+<pre><code>apiVersion: argoproj.io/v1alpha1   # antes: apps/v1
+kind: Rollout                      # antes: Deployment
+metadata:
+  name: streetwear-canary
+spec:
+  replicas: 5
+  selector:
+    matchLabels:
+      app: streetwear-canary
+  template:                        # identico a un Deployment
+    ...
+  strategy:
+    canary:                        # lo nuevo: la estrategia progresiva
+      ...</code></pre>
+
+<h3>2.2 Canario</h3>
+<p>La estrategia <b>canario</b> expone la versi&oacute;n nueva a una fracci&oacute;n peque&ntilde;a del tr&aacute;fico y la va
+subiendo por etapas. En este taller los pesos son <b>20 %, 40 %, 60 % y 80 %</b>, cada uno seguido de una pausa.
+Al final, el 100 % queda en la versi&oacute;n nueva y el ReplicaSet anterior se apaga. La clave es que el porcentaje
+es <b>de tr&aacute;fico</b>, no de pods: un canario mal implementado suele escalar pods y &laquo;aproximar&raquo; el
+porcentaje, lo que da resultados imprecisos (por ejemplo, 2 de 5 pods = 40 %, aunque se quiera 30 %). Aqu&iacute; se
+usa un Ingress que reparte por petici&oacute;n, por lo que el peso es exacto.</p>
+
+<h3>2.3 Blue/Green</h3>
+<p>En <b>Blue/Green</b> no se reparte tr&aacute;fico: se levanta un entorno completo nuevo (<i>green</i>) al lado del
+actual (<i>blue</i>). El servicio <b>active</b> atiende a los usuarios y el servicio <b>preview</b> apunta solo a la
+versi&oacute;n nueva para validarla. Cuando la persona aprueba, el selector del servicio activo cambia de golpe al
+ReplicaSet nuevo; si algo falla, se descarta el preview sin que el usuario lo note. Es un cambio <b>todo o nada</b>,
+&uacute;til cuando la versi&oacute;n nueva no puede convivir con la anterior (migraciones, cambios incompatibles).</p>
+
+<h3>2.4 Promoci&oacute;n manual, abort y undo</h3>
+<ul>
+  <li><b>Promote:</b> aprueba el paso actual y avanza al siguiente (<code>kubectl argo rollouts promote</code>).
+  Con <code>--full</code> salta todas las pausas restantes hasta el 100 %.</li>
+  <li><b>Abort:</b> cancela la actualizaci&oacute;n en curso y devuelve el tr&aacute;fico a la versi&oacute;n estable; el
+  Rollout queda marcado como <i>Degraded</i> hasta que se corrija.</li>
+  <li><b>Undo:</b> revierte la plantilla del pod a una revisi&oacute;n anterior (<code>--to-revision</code> o la
+  anterior). Es el equivalente a <code>kubectl rollout undo</code> de un Deployment.</li>
+</ul>
+<div class="note">Una pausa con <code>duration</code> no es un candado: es una <b>ventana m&aacute;xima</b> de
+validaci&oacute;n. Si nadie promueve, al cumplirse el tiempo el Rollout avanza solo. Para exigir una decisi&oacute;n
+humana obligatoria se usa <code>pause: {}</code> sin duraci&oacute;n. En este taller se us&oacute; duraci&oacute;n de
+300 s y se promovió manualmente antes de que venciera, lo que demuestra ambos comportamientos.</div>
+
+<h3>2.5 &iquest;Por qu&eacute; un Ingress y no solo pods?</h3>
+<p>Sin un controlador de tr&aacute;fico, Argo Rollouts solo puede aproximar el peso creando m&aacute;s o menos pods del
+ReplicaSet nuevo. Con 5 r&eacute;plicas, 20 % ser&iacute;a 1 pod, 40 % ser&iacute;an 2, etc., pero eso reparte por
+conexi&oacute;n y no por petici&oacute;n, y no funciona con un n&uacute;mero de r&eacute;plicas que no sea m&uacute;ltiplo de
+5. Al declarar <code>trafficRouting.nginx</code>, Argo Rollouts clona el Ingress estable en un Ingress canario y
+escribe la anotaci&oacute;n <code>canary-weight</code>; NGINX hace el reparto real. Ese es el motivo t&eacute;cnico de
+instalar el addon <code>ingress</code> de minikube.</p>
+
+<h2>3. Arquitectura de la soluci&oacute;n</h2>
+
+<h3>3.1 Vista general</h3>
+<table class="compact">
+  <tr><th>Componente</th><th>Nombre</th><th>Funci&oacute;n</th></tr>
+  <tr><td>Namespace</td><td><code>streetwear-rollouts</code></td><td>A&iacute;slar el taller del namespace <code>streetwear-lab</code> del taller anterior.</td></tr>
+  <tr><td>Rollout canario</td><td><code>streetwear-canary</code></td><td>5 r&eacute;plicas; pesos 20/40/60/80 con pausas de 300 s.</td></tr>
+  <tr><td>Rollout Blue/Green</td><td><code>streetwear-bluegreen</code></td><td>3 r&eacute;plicas; preview de 2 pods; promoci&oacute;n manual.</td></tr>
+  <tr><td>Servicios canario</td><td><code>streetwear-stable</code> (30090) y <code>streetwear-canary</code> (30091)</td><td>Reciben el hash del controlador para separar versiones.</td></tr>
+  <tr><td>Servicios BG</td><td><code>streetwear-bg-active</code> (30092) y <code>streetwear-bg-preview</code> (30093)</td><td>Tr&aacute;fico real y tr&aacute;fico de validaci&oacute;n.</td></tr>
+  <tr><td>Ingress</td><td><code>streetwear-ingress</code> (host <code>streetwear.local</code>)</td><td>Base para el clon canario con <code>canary-weight</code>.</td></tr>
+  <tr><td>Medidor</td><td><code>medidor-trafico</code></td><td>Pod httpd que mide el reparto real cada ciclo.</td></tr>
+  <tr><td>Im&aacute;genes</td><td><code>udla-web:1.0</code> y <code>udla-web:2.0</code></td><td>Dos artefactos distintos, cargados en minikube.</td></tr>
+</table>
+
+<h3>3.2 &iquest;Por qu&eacute; un namespace separado?</h3>
+<p>El taller anterior tiene su propio <code>Deployment</code>, servicio e <b>HPA</b> en <code>streetwear-lab</code>.
+Un HPA cambia el n&uacute;mero de r&eacute;plicas de forma aut&oacute;noma; si ese HPA gobernara el Rollout, el
+controlador no podr&iacute;a mantener la proporci&oacute;n declarada entre pods estables y canarios. Adem&aacute;s, dos
+aplicaciones con el mismo <code>app</code> en el mismo namespace har&iacute;an que los selectores se solapen y el
+reparto dejar&iacute;a de ser medible. Separar en <code>streetwear-rollouts</code> garantiza que el experimento sea
+limpio y que el taller anterior no se altere.</p>
+
+<h3>3.3 Las dos versiones</h3>
+<p>La versi&oacute;n 1.0 mantiene la est&eacute;tica original (negro y amarillo). A la imagen se le agreg&oacute; un
+endpoint <code>/version.txt</code> que devuelve <code>1.0</code> y una cabecera <code>X-App-Version: 1.0</code>
+(Figura 5 y Anexo A). La versi&oacute;n 2.0 es una copia en <code>app-v2/</code> con cambios visibles: una cinta
+superior con degradado violeta que dice <b>&laquo;V2.0 &middot; Nueva colecci&oacute;n&raquo;</b>, t&iacute;tulo y botones
+en morado, y su propio <code>/version.txt</code> que devuelve <code>2.0</code>. La diferencia visual permite
+reconocer de inmediato qu&eacute; versi&oacute;n respondi&oacute; una petici&oacute;n, y el endpoint permite medirlo con
+un script.</p>
+
+<h3>3.4 Decisiones de dise&ntilde;o relevantes</h3>
+<ul>
+  <li><b>Argo CD no sincroniza los Rollouts.</b> Se dej&oacute; Argo CD administrando el taller anterior, pero los
+  Rollouts se aplican con <code>kubectl</code>. Si Argo CD los sincronizara, revertir&iacute;a los cambios hechos con
+  <code>set image</code> y <code>undo</code> y pelear&iacute;a con el controlador. La alternativa documentada es
+  declarar <code>ignoreDifferences</code> sobre <code>spec.template.spec.containers[].image</code> y las anotaciones
+  del Ingress canario, o usar <code>managedFieldsManagers</code>. Se verific&oacute; el problema en carne propia:
+  un <code>kubectl apply</code> del manifiesto devolvi&oacute; la imagen a 1.0 (v&eacute;ase la secci&oacute;n 9).</li>
+  <li><b>5 r&eacute;plicas en el canario.</b> Permite que cada paso equivalga a un n&uacute;mero entero de pods
+  (1, 2, 3 y 4) y hace visible la progresi&oacute;n en la salida del comando, adem&aacute;s de dar holgura para
+  <code>maxSurge: 1</code>.</li>
+  <li><b>Medici&oacute;n con 400 peticiones.</b> Una muestra de 60 peticiones tiene demasiado ruido
+  (±6 puntos). Con 400 el margen baja a ±2,5 puntos, suficiente para afirmar que el peso configurado se cumple.</li>
+</ul>
+
+<h2 class="pagebreak">4. Preparaci&oacute;n del entorno (Figuras 1&ndash;7)</h2>
+
+<p>Esta secci&oacute;n documenta el estado de partida. Los comandos completos y el orden exacto est&aacute;n en el
+Anexo A; aqu&iacute; se explica qu&eacute; se observa y por qu&eacute; importa.</p>
+
+<h3>4.1 Versiones del entorno</h3>
+<p>Se verific&oacute; que <code>kubectl</code> apunta al cl&uacute;ster correcto, que el nodo est&aacute;
+<code>Ready</code> y que existe la clase de Ingress <code>nginx</code>. Sin la clase de Ingress, el campo
+<code>trafficRouting</code> no tendr&iacute;a a qui&eacute;n delegar el peso.</p>
+<figure>
+  <img src="../evidencias-rollouts/01-entorno-y-versiones.png" alt="Entorno y versiones" />
+  <figcaption><b>Figura 1.</b> <code>kubectl version</code>, <code>kubectl get nodes</code> y
+  <code>kubectl get ingressclass</code>. El nodo est&aacute; <i>Ready</i> y la clase <code>nginx</code> existe, requisito
+  para el reparto real de tr&aacute;fico.</figcaption>
+</figure>
+
+<h3>4.2 Argo Rollouts instalado</h3>
+<p>Se instal&oacute; el controlador en el namespace <code>argo-rollouts</code> y se confirmaron sus CRD
+(<code>rollouts</code>, <code>analysisruns</code>, <code>analysistemplates</code>, <code>experiments</code>). Los CRD
+son la raz&oacute;n por la que <code>kubectl apply</code> fall&oacute; la primera vez: las anotaciones superaban el
+l&iacute;mite de 262 144 bytes y hubo que usar <code>--server-side --force-conflicts</code> (v&eacute;ase la
+secci&oacute;n 9).</p>
+<figure>
+  <img src="../evidencias-rollouts/02-argo-rollouts-instalado.png" alt="Argo Rollouts instalado" />
+  <figcaption><b>Figura 2.</b> Pod y Deployment del controlador en condici&oacute;n <i>Running</i>, junto con los cuatro
+  CRD <code>*.argoproj.io</code>. Sin el controlador, un objeto <code>Rollout</code> ser&iacute;a solo un YAML
+  desconocido.</figcaption>
+</figure>
+
+<h3>4.3 Plugin de kubectl y estado inicial</h3>
+<p>El plugin <code>kubectl argo rollouts</code> permite inspeccionar &aacute;rboles de ReplicaSets, promover, abortar y
+deshacer. Se verific&oacute; su versi&oacute;n y se listaron los dos Rollouts ya creados, ambos <i>Healthy</i> y en la
+revisi&oacute;n 1 con la imagen 1.0.</p>
+<figure>
+  <img src="../evidencias-rollouts/03-plugin-y-estado-inicial.png" alt="Plugin y estado inicial" />
+  <figcaption><b>Figura 3.</b> Versi&oacute;n del plugin (v1.10.2) y <code>list rollouts</code>: el canario aparece en
+  <code>8/8</code> con peso 100 (a&uacute;n no se ha cambiado nada) y el Blue/Green en estado <i>Healthy</i>.</figcaption>
+</figure>
+
+<h3>4.4 Estructura del repositorio</h3>
+<p>La carpeta <code>rollouts/</code> contiene cinco manifiestos numerados por orden de aplicaci&oacute;n y una carpeta
+<code>tests/</code> con el medidor. Numerar los archivos permite aplicarlos con un solo comando y en el orden
+correcto: primero el namespace, luego los servicios (que el Rollout necesita), luego el Ingress y finalmente los
+Rollouts.</p>
+<figure>
+  <img src="../evidencias-rollouts/04-estructura-repo.png" alt="Estructura del repositorio" />
+  <figcaption><b>Figura 4.</b> Archivos de <code>rollouts/</code> y contenido de <code>app-v2/</code>. La existencia de
+  <code>app-v2</code> es la prueba de que la versi&oacute;n nueva es un artefacto distinto y no un simple cambio de
+  etiqueta.</figcaption>
+</figure>
+
+<h3>4.5 Las dos im&aacute;genes</h3>
+<p>Se construyeron <code>udla-web:1.0</code> y <code>udla-web:2.0</code> y se cargaron en el runtime de minikube con
+<code>minikube image load</code>. Los identificadores son distintos, lo que garantiza que el cl&uacute;ster no est&aacute;
+reutilizando la misma imagen con otro tag. <code>imagePullPolicy: IfNotPresent</code> evita que Kubernetes intente
+descargarlas de un registry p&uacute;blico donde no existen.</p>
+<figure>
+  <img src="../evidencias-rollouts/05-imagenes-v1-v2.png" alt="Imagenes v1 y v2" />
+  <figcaption><b>Figura 5.</b> Dos im&aacute;genes de 106 MB con IDs distintos; ambas visibles desde minikube. Si se
+  usara la misma imagen para las dos versiones, el canario no demostrar&iacute;a nada.</figcaption>
+</figure>
+
+<h3>4.6 Servicios e Ingress</h3>
+<p>Se crean cuatro servicios <code>NodePort</code>. Los dos del canario comparten el selector base
+<code>app=streetwear-canary</code>; los dos del Blue/Green comparten <code>app=streetwear-bluegreen</code>. Es
+deliberado: el controlador a&ntilde;ade a cada uno la etiqueta <code>rollouts-pod-template-hash</code> para apuntar a
+la versi&oacute;n correcta. El Ingress estable es la base del clon canario.</p>
+<figure>
+  <img src="../evidencias-rollouts/06-servicios-e-ingress.png" alt="Servicios e Ingress" />
+  <figcaption><b>Figura 6.</b> Cuatro NodePort (30090&ndash;30093) y dos Ingress: el estable y el que crea el
+  controlador (<code>streetwear-canary-streetwear-ingress-canary</code>). El controlador NGINX est&aacute;
+  <i>Running</i>.</figcaption>
+</figure>
+
+<h3>4.7 Inyecci&oacute;n del hash en los selectores</h3>
+<p>Este es uno de los mecanismos menos evidentes y m&aacute;s importantes. Un <code>ReplicaSet</code> de Deployment
+lleva el hash en su nombre, pero un <code>Rollout</code> adem&aacute;s lo propaga como etiqueta
+<code>rollouts-pod-template-hash</code> y lo inyecta en los selectores de los servicios. As&iacute; el servicio
+<i>stable</i> solo ve pods de la versi&oacute;n estable y el <i>canary</i> solo pods de la versi&oacute;n nueva, sin
+tener que crear servicios nuevos por versi&oacute;n.</p>
+<figure>
+  <img src="../evidencias-rollouts/07-selectores-hash-endpoints.png" alt="Selectores, hash y endpoints" />
+  <figcaption><b>Figura 7.</b> Los pods llevan el hash <code>77ddcd8c89</code>; los servicios lo tienen inyectado en el
+  selector y los endpoints muestran las IP de los pods. N&oacute;tese que <i>stable</i> y <i>canary</i> tienen el
+  mismo hash mientras no hay despliegue en curso.</figcaption>
+</figure>
+
+<h2 class="pagebreak">5. Anatom&iacute;a de los manifiestos, campo por campo</h2>
+
+<p>Esta secci&oacute;n explica cada decisi&oacute;n de los archivos. El objetivo es que el lector no solo copie el YAML,
+sino que entienda qu&eacute; efecto tiene cada l&iacute;nea y qu&eacute; pasar&iacute;a si se omitiera.</p>
+
+<h3>5.1 <code>00-namespace.yml</code></h3>
+<pre><code>apiVersion: v1
+kind: Namespace
+metadata:
+  name: streetwear-rollouts
+  labels:
+    app.kubernetes.io/part-of: udla-progressive-delivery
+    udla/proposito: taller-argo-rollouts</code></pre>
+<p>Un Namespace es un espacio de nombres l&oacute;gico. Las etiquetas no cambian el comportamiento: sirven para
+identificar el prop&oacute;sito y para seleccionar recursos con <code>-l</code>. Se eligi&oacute; un namespace nuevo para
+que el HPA del taller anterior no altere el n&uacute;mero de r&eacute;plicas del Rollout y para que los selectores
+<code>app=...</code> no se crucen entre aplicaciones.</p>
+
+<h3>5.2 <code>10-servicios.yml</code></h3>
+<table class="compact">
+  <tr><th>Campo</th><th>Valor</th><th>Por qu&eacute;</th></tr>
+  <tr><td><code>type: NodePort</code></td><td>30090&ndash;30093</td><td>Permite abrir cada versi&oacute;n desde el navegador sin <code>kubectl port-forward</code> ni t&uacute;nel.</td></tr>
+  <tr><td><code>selector</code></td><td><code>app: streetwear-canary</code> / <code>app: streetwear-bluegreen</code></td><td>Selector base com&uacute;n; el controlador le a&ntilde;ade el hash.</td></tr>
+  <tr><td><code>targetPort: http</code></td><td>puerto con nombre</td><td>Desacopla el n&uacute;mero (80) del nombre; si la imagen cambia de puerto, solo se ajusta el pod.</td></tr>
+  <tr><td><code>udla/rol</code></td><td>stable, canary, active, preview</td><td>Etiqueta informativa para identificar cada servicio en tablas y filtros.</td></tr>
+</table>
+<p>Un detalle importante: los servicios se crean <b>antes</b> que el Rollout. Si el Rollout se aplicara primero, el
+controlador no encontrar&iacute;a a qu&eacute; servicio apuntar y el estado quedar&iacute;a en error hasta que se crearan.</p>
+
+<h3>5.3 <code>20-ingress.yml</code></h3>
+<pre><code>apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: streetwear-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: streetwear.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: streetwear-stable
+                port:
+                  number: 80</code></pre>
+<p>El Ingress estable apunta al servicio <i>stable</i>. Argo Rollouts lo toma como plantilla y crea
+<code>streetwear-canary-streetwear-ingress-canary</code> con <code>canary: "true"</code> y
+<code>canary-weight: "&lt;peso&gt;"</code>. NGINX lee esa anotaci&oacute;n y env&iacute;a ese porcentaje al servicio
+canario, el resto al estable. La anotaci&oacute;n <code>ssl-redirect: "false"</code> evita que NGINX redirija a HTTPS,
+porque el laboratorio no configura TLS.</p>
+
+<h3>5.4 <code>30-rollout-canary.yml</code></h3>
+<table class="compact">
+  <tr><th>Campo</th><th>Valor</th><th>Explicaci&oacute;n</th></tr>
+  <tr><td><code>replicas</code></td><td>5</td><td>Cada 20 % equivale a un pod; hace visible la progresi&oacute;n y permite <code>maxSurge: 1</code>.</td></tr>
+  <tr><td><code>revisionHistoryLimit</code></td><td>5</td><td>Conserva las &uacute;ltimas revisiones para poder hacer <code>undo</code>.</td></tr>
+  <tr><td><code>progressDeadlineSeconds</code></td><td>300</td><td>Si la nueva versi&oacute;n no avanza en 5 min, el Rollout se marca <i>Degraded</i> en lugar de esperar para siempre.</td></tr>
+  <tr><td><code>selector.matchLabels</code></td><td><code>app: streetwear-canary</code></td><td>Debe coincidir con las etiquetas de la plantilla; es inmutable.</td></tr>
+  <tr><td><code>template.spec.containers[].image</code></td><td><code>udla-web:1.0</code></td><td>Versi&oacute;n inicial. El cambio se hace con <code>set image</code>, que crea una revisi&oacute;n nueva.</td></tr>
+  <tr><td><code>readinessProbe</code></td><td><code>/healthz</code> cada 10 s</td><td>El pod solo recibe tr&aacute;fico cuando responde; el Rollout no avanza si la versi&oacute;n nueva no queda lista.</td></tr>
+  <tr><td><code>livenessProbe</code></td><td><code>/healthz</code> cada 20 s</td><td>Reinicia el contenedor si se cuelga, sin afectar el reparto.</td></tr>
+  <tr><td><code>strategy.canary.stableService</code></td><td><code>streetwear-stable</code></td><td>Servicio que recibe el tr&aacute;fico restante.</td></tr>
+  <tr><td><code>strategy.canary.canaryService</code></td><td><code>streetwear-canary</code></td><td>Servicio que recibe el porcentaje nuevo.</td></tr>
+  <tr><td><code>trafficRouting.nginx.stableIngress</code></td><td><code>streetwear-ingress</code></td><td>Plantilla para el Ingress canario y su anotaci&oacute;n de peso.</td></tr>
+  <tr><td><code>maxSurge</code> / <code>maxUnavailable</code></td><td>1 / 0</td><td>Crea el pod nuevo antes de quitar uno viejo; nunca deja el servicio sin capacidad.</td></tr>
+  <tr><td><code>steps</code></td><td>20&ndash;300s, 40&ndash;300s, 60&ndash;300s, 80&ndash;300s</td><td><code>setWeight</code> fija el peso; <code>pause.duration</code> abre la ventana de validaci&oacute;n de 5 minutos.</td></tr>
+</table>
+<p>La secuencia de estados es: <i>Progressing</i> (creando el pod canario) &rarr; <i>Paused</i> (peso aplicado,
+esperando validaci&oacute;n) &rarr; <i>Progressing</i> (siguiente peso) &rarr; &hellip; &rarr; <i>Healthy</i> (100 %). El
+campo <code>ActualWeight</code> refleja el peso que NGINX realmente aplic&oacute;; puede ir un paso por detr&aacute;s de
+<code>SetWeight</code> durante unos segundos, porque espera a que el pod canario est&eacute; listo.</p>
+
+<h3>5.5 <code>40-rollout-bluegreen.yml</code></h3>
+<table class="compact">
+  <tr><th>Campo</th><th>Valor</th><th>Explicaci&oacute;n</th></tr>
+  <tr><td><code>replicas</code></td><td>3</td><td>Tama&ntilde;o del entorno activo.</td></tr>
+  <tr><td><code>strategy.blueGreen.activeService</code></td><td><code>streetwear-bg-active</code></td><td>Recibe el tr&aacute;fico real.</td></tr>
+  <tr><td><code>strategy.blueGreen.previewService</code></td><td><code>streetwear-bg-preview</code></td><td>Recibe solo el tr&aacute;fico de validaci&oacute;n de la versi&oacute;n nueva.</td></tr>
+  <tr><td><code>autoPromotionEnabled</code></td><td><code>false</code></td><td>Obliga a una decisi&oacute;n humana: sin <code>promote</code> no hay cambio de tr&aacute;fico.</td></tr>
+  <tr><td><code>previewReplicaCount</code></td><td>2</td><td>Dos pods bastan para validar; al promover, el ReplicaSet activo se escala a 3.</td></tr>
+  <tr><td><code>scaleDownDelaySeconds</code></td><td>30</td><td>Conserva 30 s el entorno anterior por si se necesita volver atr&aacute;s de inmediato.</td></tr>
+</table>
+
+<h3>5.6 <code>tests/medidor-trafico.yml</code></h3>
+<p>Es un <code>Deployment</code> normal (no necesita ser Rollout) con <code>httpd:alpine</code> y un bucle
+<code>sh</code>: hace 60 peticiones a <code>/version.txt</code> a trav&eacute;s del Ingress (enviando
+<code>Host: streetwear.local</code>), cuenta cu&aacute;ntas devolvieron <code>2.0</code> y cu&aacute;ntas
+<code>1.0</code>, imprime una l&iacute;nea y espera 5 s. Se usa <code>wget</code> porque la imagen <code>httpd</code> lo
+incluye; no se instala nada adicional. Las l&iacute;neas del log forman una l&iacute;nea de tiempo del reparto.</p>
+
+<h2 class="pagebreak">6. Demostraci&oacute;n Canary paso a paso (Figuras 8&ndash;23)</h2>
+
+<p>Antes de cambiar nada se documenta la versi&oacute;n 1.0 y el estado del Rollout. As&iacute; cualquier lector puede
+comparar el &laquo;antes&raquo; con el &laquo;despu&eacute;s&raquo;.</p>
+
+<h3>6.1 Estado inicial: aplicaci&oacute;n y Rollout en revisi&oacute;n 1</h3>
+<p>La aplicaci&oacute;n 1.0 se ve en su est&eacute;tica original (fondo negro, acentos amarillos, sin cinta). El Rollout
+est&aacute; <i>Healthy</i>, en el paso 8/8, con peso 100 y la imagen <code>1.0 (stable)</code>; debajo aparece el
+&aacute;rbol con la revisi&oacute;n 1 y sus 5 pods.</p>
+<figure>
+  <img src="../evidencias-rollouts/08-app-v1-estable.png" alt="Aplicacion v1" />
+  <figcaption><b>Figura 8.</b> Aplicaci&oacute;n 1.0 servida por el servicio estable. No tiene cinta ni acentos morados;
+  esta es la referencia visual para distinguirla de la 2.0.</figcaption>
+</figure>
+<figure>
+  <img src="../evidencias-rollouts/09-get-rollout-inicial.png" alt="Rollout inicial" />
+  <figcaption><b>Figura 9.</b> <code>get rollout</code> antes del cambio: revisi&oacute;n 1, 5/5 pods listos, imagen
+  <code>udla-web:1.0</code> marcada como <i>stable</i>.</figcaption>
+</figure>
+<figure>
+  <img src="../evidencias-rollouts/10-describe-rollout-pasos.png" alt="Especificacion del Rollout" />
+  <figcaption><b>Figura 10.</b> <code>describe</code> de la estrategia: servicios estable/canario, <code>maxSurge</code> 1,
+  <code>maxUnavailable</code> 0, los cuatro <code>setWeight</code> con sus pausas de 300 s y el
+  <code>trafficRouting</code> hacia <code>streetwear-ingress</code>.</figcaption>
+</figure>
+
+<h3>6.2 Inicio del canario: <code>set image</code> a 2.0</h3>
+<p>El comando <code>kubectl argo rollouts set image</code> cambia la imagen de la plantilla y crea la <b>revisi&oacute;n
+2</b>. El controlador crea un ReplicaSet nuevo con un solo pod (20 % de 5) y deja los 5 pods de la revisi&oacute;n 1
+intactos. En la salida se ven las dos im&aacute;genes con sus etiquetas <code>stable</code> y <code>canary</code>, y el
+&aacute;rbol con las revisiones 2 y 1. Es importante entender que <b>en este instante el tr&aacute;fico real sigue en
+1.0</b>: el pod canario a&uacute;n no est&aacute; listo y el peso es 0.</p>
+<figure>
+  <img src="../evidencias-rollouts/11-set-image-canary-20.png" alt="Set image 2.0" />
+  <figcaption><b>Figura 11.</b> <code>set image</code> a <code>udla-web:2.0</code>: aparece la revisi&oacute;n 2 como
+  <i>canary</i>, con un pod nuevo, mientras la revisi&oacute;n 1 sigue como <i>stable</i>. Estado
+  <i>Progressing</i>, paso 0/8, peso declarado 20 y real 0.</figcaption>
+</figure>
+
+<h3>6.3 El peso llega al Ingress</h3>
+<p>Cuando el pod canario queda <i>Ready</i>, el controlador escribe el peso en el Ingress clonado. Se observan dos
+objetos: el estable y el canario, y en las anotaciones del canario <code>canary: true</code> y
+<code>canary-weight: 20</code>. NGINX ya reparte una de cada cinco peticiones a la versi&oacute;n nueva. El backend del
+Ingress canario muestra una sola IP (un pod) porque solo hay un pod de la revisi&oacute;n 2.</p>
+<figure>
+  <img src="../evidencias-rollouts/12-ingress-canario-peso-20.png" alt="Ingress canario 20%" />
+  <figcaption><b>Figura 12.</b> El Ingress canario con <code>canary-weight: 20</code> y un &uacute;nico endpoint. El
+  peso no est&aacute; en el Rollout: est&aacute; en la anotaci&oacute;n que NGINX interpreta.</figcaption>
+</figure>
+
+<h3>6.4 Medici&oacute;n real del 20 %</h3>
+<p>El medidor hace 400 peticiones reales al Ingress y reporta cu&aacute;ntas respondi&oacute; cada versi&oacute;n. El
+resultado (311/89) es 22,3 %, coherente con el 20 % configurado; la diferencia es ruido estad&iacute;stico normal. Las
+l&iacute;neas del log muestran la misma proporci&oacute;n en ventanas de 60 peticiones. Esta es la prueba de que el
+reparto es real y no solo declarativo.</p>
+<figure>
+  <img src="../evidencias-rollouts/13-medidor-20-porciento.png" alt="Trafico 20%" />
+  <figcaption><b>Figura 13.</b> Peso 20 % y medici&oacute;n de 400 peticiones: <code>v1=311 v2=89</code> (22,3 %).
+  Las &uacute;ltimas l&iacute;neas del medidor confirman la tendencia.</figcaption>
+</figure>
+
+<h3>6.5 Promoci&oacute;n manual a 40 %</h3>
+<p><code>kubectl argo rollouts promote</code> aprueba el paso actual y avanza al siguiente <code>setWeight</code>. El
+comando imprime <code>promoted</code>, el peso del Ingress pasa a 40 y el Rollout queda <i>Paused</i> en el paso 3/8.
+El campo <code>Current</code> sube a 7 porque conviven 5 pods estables y 2 canarios.</p>
+<figure>
+  <img src="../evidencias-rollouts/14-promote-40.png" alt="Promocion a 40%" />
+  <figcaption><b>Figura 14.</b> Promoci&oacute;n manual: <code>promoted</code>, peso 40 %, paso 3/8, <i>Paused</i>,
+  <code>ActualWeight: 40</code> y 7 pods en total (5 + 2).</figcaption>
+</figure>
+
+<h3>6.6 Medici&oacute;n real del 40 %</h3>
+<p>La nueva medici&oacute;n da 244/156 = 39 %, pr&aacute;cticamente el valor configurado. La comparaci&oacute;n entre
+figuras es la evidencia m&aacute;s fuerte de que el peso cambia de verdad: no es una etiqueta, es tr&aacute;fico.</p>
+<figure>
+  <img src="../evidencias-rollouts/15-medidor-40-porciento.png" alt="Trafico 40%" />
+  <figcaption><b>Figura 15.</b> Peso 40 % y medici&oacute;n: <code>v1=244 v2=156</code> (39 %).</figcaption>
+</figure>
+
+<h3>6.7 Promoci&oacute;n a 60 % y su medici&oacute;n</h3>
+<p>Se repite el mismo procedimiento. El Rollout queda en el paso 5/8 con 60 % y 8 pods (5 + 3). La medici&oacute;n da
+165/235 = 58,8 %. Este patr&oacute;n se repite para que quede claro que la promoci&oacute;n es un acto humano repetible
+en cada etapa y no un automatismo oculto.</p>
+<figure>
+  <img src="../evidencias-rollouts/16-promote-60.png" alt="Promocion a 60%" />
+  <figcaption><b>Figura 16.</b> Segunda promoci&oacute;n manual: peso 60 %, paso 5/8, 8 pods.</figcaption>
+</figure>
+<figure>
+  <img src="../evidencias-rollouts/17-medidor-60-porciento.png" alt="Trafico 60%" />
+  <figcaption><b>Figura 17.</b> Peso 60 % y medici&oacute;n: <code>v1=165 v2=235</code> (58,8 %).</figcaption>
+</figure>
+
+<h3>6.8 Promoci&oacute;n a 80 % y su medici&oacute;n</h3>
+<p>En el paso 7/8 el peso es 80 % y conviven 4 pods canarios con 5 estables (9 pods). La medici&oacute;n da
+66/334 = 83,5 %. Al llegar a este punto, la versi&oacute;n nueva ya atiende a la mayor&iacute;a del tr&aacute;fico y
+sigue siendo posible abortar sin afectar a la mayor&iacute;a de los usuarios.</p>
+<figure>
+  <img src="../evidencias-rollouts/18-promote-80.png" alt="Promocion a 80%" />
+  <figcaption><b>Figura 18.</b> Tercera promoci&oacute;n manual: peso 80 %, paso 7/8, 9 pods.</figcaption>
+</figure>
+<figure>
+  <img src="../evidencias-rollouts/19-medidor-80-porciento.png" alt="Trafico 80%" />
+  <figcaption><b>Figura 19.</b> Peso 80 % y medici&oacute;n: <code>v1=66 v2=334</code> (83,5 %).</figcaption>
+</figure>
+
+<h3>6.9 Fin del canario: 100 % en 2.0</h3>
+<p>Al promover el &uacute;ltimo paso, Argo Rollouts lleva el peso al 100 %, el ReplicaSet 2 queda como
+<i>stable</i> y el 1 se escala a cero. El Ingress canario vuelve a peso 0 porque ya no hace falta repartir: todo el
+tr&aacute;fico sale por el servicio estable, que ahora apunta a la versi&oacute;n 2.0.</p>
+<figure>
+  <img src="../evidencias-rollouts/20-canario-100-porciento.png" alt="Canario 100%" />
+  <figcaption><b>Figura 20.</b> Canario completado: <i>Healthy</i>, 8/8, peso 100, imagen <code>2.0 (stable)</code> y 5/5
+  pods. La revisi&oacute;n 1 aparece <i>ScaledDown</i>.</figcaption>
+</figure>
+<figure>
+  <img src="../evidencias-rollouts/21-estable-2.0-y-trafico-100.png" alt="Estable en 2.0" />
+  <figcaption><b>Figura 21.</b> Verificaci&oacute;n directa: el servicio estable responde <code>2.0</code> y la medici&oacute;n
+  de 400 peticiones da <code>v1=0 v2=400</code>. El Rollout est&aacute; <i>Healthy</i> con la imagen 2.0 como
+  <i>stable</i>.</figcaption>
+</figure>
+
+<h3>6.10 La versi&oacute;n nueva en el navegador</h3>
+<p>La misma URL que antes serv&iacute;a la 1.0 ahora muestra la 2.0: cinta superior &laquo;V2.0 &middot; Nueva
+colecci&oacute;n&raquo;, t&iacute;tulo y botones morados. Esta comparaci&oacute;n visual (Figura 8 frente a Figura 22) es
+la forma m&aacute;s r&aacute;pida de que un usuario final note qu&eacute; versi&oacute;n est&aacute; viendo.</p>
+<figure>
+  <img src="../evidencias-rollouts/22-app-v2-estable.png" alt="Aplicacion v2" />
+  <figcaption><b>Figura 22.</b> Aplicaci&oacute;n 2.0 servida por el servicio estable tras completar el canario.</figcaption>
+</figure>
+
+<h3>6.11 Historial de revisiones</h3>
+<p>El &aacute;rbol final muestra la revisi&oacute;n 2 con sus 5 pods y la revisi&oacute;n 1 apagada. Las revisiones son
+las que permiten el <code>undo</code> posterior: mientras existan, se puede volver a una plantilla anterior.</p>
+<figure>
+  <img src="../evidencias-rollouts/23-revisiones-canario.png" alt="Revisiones del canario" />
+  <figcaption><b>Figura 23.</b> Revisiones 2 (activa, 2.0) y 1 (apagada, 1.0). <code>revisionHistoryLimit: 5</code>
+  garantiza que el historial no crezca sin l&iacute;mite.</figcaption>
+</figure>
+
+<h2 class="pagebreak">7. Demostraci&oacute;n Blue/Green paso a paso (Figuras 24&ndash;27)</h2>
+
+<p>El Blue/Green se demuestra sobre el segundo Rollout, que hasta ahora segu&iacute;a en 1.0. La diferencia conceptual
+con el canario es que aqu&iacute; no se reparte tr&aacute;fico: se levanta un entorno paralelo y se valida aparte.</p>
+
+<h3>7.1 Nueva versi&oacute;n al preview</h3>
+<p>Al hacer <code>set image</code>, el controlador crea la revisi&oacute;n 2 y la coloca en el servicio <b>preview</b>
+(2 pods). El servicio <b>active</b> sigue apuntando a la revisi&oacute;n 1 (3 pods). El Rollout queda
+<i>Paused</i> con mensaje <code>BlueGreenPause</code>: est&aacute; esperando una decisi&oacute;n humana, porque
+<code>autoPromotionEnabled</code> es <code>false</code>.</p>
+<figure>
+  <img src="../evidencias-rollouts/24-bluegreen-set-image-2.0.png" alt="Blue/Green set image" />
+  <figcaption><b>Figura 24.</b> <code>set image</code> del Blue/Green: 1.0 <i>stable, active</i> y 2.0 <i>preview</i>;
+  estado <i>Paused</i> (<code>BlueGreenPause</code>) y revisi&oacute;n 2 con 2 pods.</figcaption>
+</figure>
+
+<h3>7.2 Dos servicios, dos versiones</h3>
+<p>La tabla de selectores muestra que <i>active</i> tiene el hash de la revisi&oacute;n 1 y <i>preview</i> el de la
+revisi&oacute;n 2. Al consultar <code>/version.txt</code> en cada servicio se obtiene <code>active=1.0</code> y
+<code>preview=2.0</code>. Esto demuestra que el tr&aacute;fico real <b>no</b> se ha tocado: solo se a&ntilde;adi&oacute; un
+entorno de validaci&oacute;n.</p>
+<figure>
+  <img src="../evidencias-rollouts/25-bluegreen-active-vs-preview.png" alt="Active vs preview" />
+  <figcaption><b>Figura 25.</b> Selectores con hash distinto y verificaci&oacute;n directa: <code>active=1.0</code>,
+  <code>preview=2.0</code>. Los servicios del canario ya comparten el hash de la 2.0 porque ese despliegue
+  termin&oacute;.</figcaption>
+</figure>
+
+<h3>7.3 Validaci&oacute;n visual del preview</h3>
+<p>El preview se abre en el navegador y muestra la interfaz 2.0. Esta es la validaci&oacute;n que har&iacute;a un tester
+antes de aprobar el cambio: comprobar que la versi&oacute;n nueva funciona en un entorno real, con tr&aacute;fico
+controlado y sin exponerla a los usuarios.</p>
+<figure>
+  <img src="../evidencias-rollouts/26-app-v2-en-preview.png" alt="App v2 en preview" />
+  <figcaption><b>Figura 26.</b> La 2.0 servida por el servicio de preview, antes de promover. El usuario real sigue
+  viendo la 1.0 (Figura 8).</figcaption>
+</figure>
+
+<h3>7.4 Promoci&oacute;n: cambio instant&aacute;neo de tr&aacute;fico</h3>
+<p><code>promote</code> hace que el servicio <b>active</b> cambie su selector al ReplicaSet nuevo y escale a 3 pods.
+La verificaci&oacute;n devuelve <code>2.0</code>. En la captura, <code>Current: 6</code> refleja que el entorno
+anterior a&uacute;n se conserva durante <code>scaleDownDelaySeconds: 30</code>, lo que permite volver atr&aacute;s de
+inmediato si algo falla en los primeros segundos.</p>
+<figure>
+  <img src="../evidencias-rollouts/27-bluegreen-promote.png" alt="Blue/Green promote" />
+  <figcaption><b>Figura 27.</b> <code>promote</code> del Blue/Green: estado <i>Healthy</i>, 2.0 como
+  <i>stable, active</i> y el servicio activo respondiendo <code>2.0</code>.</figcaption>
+</figure>
+
+<h2 class="pagebreak">8. Rollback: falla simulada, abort y undo (Figuras 28&ndash;31)</h2>
+
+<p>La condici&oacute;n del taller exige demostrar un rollback <b>simulando primero un problema</b>. Se eligi&oacute; el
+fallo m&aacute;s realista y frecuente en Kubernetes: una imagen que no existe. En lugar de romper la aplicaci&oacute;n
+con un cambio de c&oacute;digo, se despliega <code>udla-web:9.9.9</code>, que no est&aacute; en el cl&uacute;ster ni en
+ning&uacute;n registry accesible.</p>
+
+<h3>8.1 El problema</h3>
+<p>El pod nuevo queda en <code>ImagePullBackOff</code>: Kubernetes no puede descargar la imagen. El Rollout se queda
+en <i>Progressing</i>, paso 0/8, con el peso real en 0. Lo importante es que <b>los usuarios no se ven afectados</b>:
+los pods de la 2.0 (ahora estables) siguen respondiendo. Ese es exactamente el beneficio del despliegue progresivo:
+un error en la versi&oacute;n nueva no tumba el servicio.</p>
+<figure>
+  <img src="../evidencias-rollouts/28-imagen-rota-9.9.9.png" alt="Imagen rota 9.9.9" />
+  <figcaption><b>Figura 28.</b> Falla simulada: la imagen <code>9.9.9</code> queda en
+  <code>ImagePullBackOff</code>; la 2.0 sigue <i>stable</i> y atendiendo.</figcaption>
+</figure>
+
+<h3>8.2 Abort: volver a la versi&oacute;n estable</h3>
+<p><code>abort</code> cancela la actualizaci&oacute;n. El Rollout queda <i>Degraded</i> con el mensaje
+<code>RolloutAborted: Rollout aborted update to revision 3</code>, el peso vuelve a 0 y el servicio estable sigue
+respondiendo <code>2.0</code>. El pod con la imagen rota se descarta. La diferencia con <code>undo</code> es que
+<code>abort</code> no cambia la plantilla: solo detiene el despliegue fallido y devuelve el tr&aacute;fico a lo que ya
+era estable.</p>
+<figure>
+  <img src="../evidencias-rollouts/29-abort.png" alt="Abort" />
+  <figcaption><b>Figura 29.</b> <code>abort</code>: estado <i>Degraded</i>, actualizaci&oacute;n a la revisi&oacute;n 3
+  abortada y verificaci&oacute;n de que el servicio estable sigue en <code>2.0</code>.</figcaption>
+</figure>
+
+<h3>8.3 Undo: volver a una versi&oacute;n anterior</h3>
+<p>Para dejar el entorno en la versi&oacute;n original se usa <code>undo</code>, que revierte la plantilla del pod a una
+revisi&oacute;n anterior y arranca un despliegue normal. Como el canario conserva sus pasos, despu&eacute;s de
+<code>undo</code> hay que <code>promote --full</code> para completar el retorno. La verificaci&oacute;n final devuelve
+<code>1.0</code> y el Rollout queda <i>Healthy</i> con la 1.0 como <i>stable</i>.</p>
+<figure>
+  <img src="../evidencias-rollouts/30-undo-a-version-anterior.png" alt="Undo" />
+  <figcaption><b>Figura 30.</b> <code>undo</code> + <code>promote --full</code>: la 1.0 vuelve a ser <i>stable</i>, el
+  servicio estable responde <code>1.0</code> y el Rollout queda <i>Healthy</i>.</figcaption>
+</figure>
+
+<h3>8.4 Estado final</h3>
+<p>El estado final deja los dos Rollouts <i>Healthy</i>, los cuatro servicios publicados y el medidor listo para
+repetir las pruebas. El Blue/Green conserva la 2.0 activa (se promovió en la secci&oacute;n 7) y el canario vuelve a la
+1.0, lo que demuestra que ambas estrategias pueden coexistir en el mismo namespace con historiales
+independientes.</p>
+<figure>
+  <img src="../evidencias-rollouts/31-estado-final.png" alt="Estado final" />
+  <figcaption><b>Figura 31.</b> Estado final: dos Rollouts <i>Healthy</i>, servicios 30090&ndash;30093, y pods de las dos
+  versiones seg&uacute;n la estrategia.</figcaption>
+</figure>
+
+<div class="note"><b>Lectura de conjunto.</b> La secuencia 13 &rarr; 15 &rarr; 17 &rarr; 19 &rarr; 21 es una sola
+historia: el porcentaje de respuestas de la versi&oacute;n 2 sube 22 &rarr; 39 &rarr; 59 &rarr; 84 &rarr; 100 mientras el
+Rollout avanza por sus pasos. Esa es la diferencia entre &laquo;declarar un despliegue progresivo&raquo; y
+&laquo;demostrar que el tr&aacute;fico realmente se reparte&raquo;.</div>
+
+<h2 class="pagebreak">9. Incidencias encontradas y decisiones tomadas</h2>
+
+<p>Documentar los problemas no es un adorno: es la parte que permite que otra persona no repita los mismos errores.
+Todas estas incidencias ocurrieron durante la pr&aacute;ctica y se resolvieron antes de las capturas finales.</p>
+
+<table class="compact">
+  <tr><th>#</th><th>Incidencia</th><th>Causa</th><th>Soluci&oacute;n / decisi&oacute;n</th></tr>
+  <tr>
+    <td>1</td>
+    <td><code>kubectl apply</code> de Argo Rollouts falla con &laquo;metadata.annotations: Too long&raquo;.</td>
+    <td>Los CRD incluyen esquemas OpenAPI muy grandes y superan el l&iacute;mite de 262 144 bytes de la anotaci&oacute;n <code>kubectl.kubernetes.io/last-applied-configuration</code>.</td>
+    <td>Instalar con <code>kubectl apply --server-side --force-conflicts</code>, que no usa esa anotaci&oacute;n.</td>
+  </tr>
+  <tr>
+    <td>2</td>
+    <td>Un <code>kubectl apply</code> del manifiesto del Rollout devolvi&oacute; la imagen de 2.0 a 1.0 y reinici&oacute; el despliegue.</td>
+    <td>El YAML declara <code>image: udla-web:1.0</code>; aplicar el archivo sobrescribe lo que <code>set image</code> hab&iacute;a cambiado.</td>
+    <td>No sincronizar los Rollouts con Argo CD ni reaplicar el manifiesto durante la demo. Para producci&oacute;n, declarar <code>ignoreDifferences</code> sobre la imagen y las anotaciones del Ingress canario, o usar <code>managedFieldsManagers</code>.</td>
+  </tr>
+  <tr>
+    <td>3</td>
+    <td>La pausa de 20 % avanz&oacute; sola a 40 % sin ejecutar <code>promote</code>.</td>
+    <td><code>pause.duration</code> es una ventana m&aacute;xima: al vencer, el Rollout contin&uacute;a.</td>
+    <td>Se document&oacute; el comportamiento y se ampli&oacute; la ventana a 300 s para poder capturar; se promueve manualmente antes del vencimiento. Para exigir aprobaci&oacute;n obligatoria se usar&iacute;a <code>pause: {}</code>.</td>
+  </tr>
+  <tr>
+    <td>4</td>
+    <td><code>kubectl port-forward</code> dejaba de funcionar al cambiar los pods.</td>
+    <td>El port-forward se fija a un pod concreto; al reemplazarse, el t&uacute;nel muere.</td>
+    <td>Reiniciar el port-forward despu&eacute;s de cada despliegue o publicar las apps con NodePort (30090&ndash;30093), que no depende de un pod.</td>
+  </tr>
+  <tr>
+    <td>5</td>
+    <td>El dashboard de Argo Rollouts se quedaba en &laquo;Loading...&raquo; en el navegador integrado.</td>
+    <td>El dashboard usa una conexi&oacute;n en tiempo real que el entorno de captura no completaba.</td>
+    <td>Se us&oacute; la salida del plugin (<code>get rollout</code>), que muestra la misma informaci&oacute;n y es m&aacute;s f&aacute;cil de citar.</td>
+  </tr>
+  <tr>
+    <td>6</td>
+    <td>Las primeras mediciones con 60 peticiones daban valores alejados (p. ej. 33 % cuando el peso era 40 %).</td>
+    <td>Con 60 muestras el margen de error es de ±6 puntos; una muestra puede caer fuera del rango esperado.</td>
+    <td>Medir con 400 peticiones (±2,5 puntos) y complementar con el log continuo del medidor.</td>
+  </tr>
+  <tr>
+    <td>7</td>
+    <td><code>undo --to-revision=1</code> fall&oacute; con &laquo;unable to find specified revision 1&raquo;.</td>
+    <td>Al reutilizarse la plantilla de la revisi&oacute;n 1, Argo la renumer&oacute; y la revisi&oacute;n 1 desapareci&oacute; del historial.</td>
+    <td>Usar <code>undo</code> sin <code>--to-revision</code> (revierte a la anterior) o comprobar el historial antes de elegir el n&uacute;mero.</td>
+  </tr>
+  <tr>
+    <td>8</td>
+    <td>Los &aacute;rboles del plugin muestran caracteres especiales que la consola de Windows no siempre dibuja igual.</td>
+    <td>Codificaci&oacute;n de la consola (CP437/UTF-8) y fuente seleccionada.</td>
+    <td>Incidencia est&eacute;tica: la estructura sigue siendo legible y se explica en el texto. Se puede forzar UTF-8 con <code>chcp 65001</code>.</td>
+  </tr>
+</table>
+
+<h2>10. Conclusiones y trabajo futuro</h2>
+
+<h3>10.1 Conclusiones</h3>
+<ul>
+  <li><b>El Rollout es un reemplazo directo del Deployment</b> que agrega control sobre la publicaci&oacute;n sin
+  cambiar el empaquetado de la aplicaci&oacute;n. La migraci&oacute;n consisti&oacute; en cambiar
+  <code>apps/v1 Deployment</code> por <code>argoproj.io/v1alpha1 Rollout</code> y declarar la estrategia.</li>
+  <li><b>El canario con Ingress reparte tr&aacute;fico real</b>: las mediciones (22 %, 39 %, 59 %, 84 %, 100 %)
+  siguen a los pesos configurados (20, 40, 60, 80, 100). Sin un controlador de tr&aacute;fico, el porcentaje solo
+  ser&iacute;a una aproximaci&oacute;n por n&uacute;mero de pods.</li>
+  <li><b>Las pausas son el coraz&oacute;n del proceso</b>: dan tiempo para observar m&eacute;tricas, probar la versi&oacute;n
+  y decidir. Su duraci&oacute;n es una ventana m&aacute;xima; la promoci&oacute;n manual es la que realmente gobierna el
+  avance cuando se ejecuta antes.</li>
+  <li><b>Blue/Green resuelve otro problema</b>: valida una versi&oacute;n completa en paralelo y cambia el tr&aacute;fico
+  de golpe. Es la estrategia adecuada cuando las versiones no pueden convivir, y su costo es duplicar recursos
+  durante la ventana de validaci&oacute;n.</li>
+  <li><b>El rollback es parte del dise&ntilde;o</b>: <code>abort</code> protege a los usuarios de un despliegue fallido y
+  <code>undo</code> devuelve la plantilla a una versi&oacute;n anterior. La falla simulada con una imagen inexistente
+  demostr&oacute; que la versi&oacute;n estable sigue atendiendo.</li>
+  <li><b>La separaci&oacute;n de responsabilidades importa</b>: Git declara el estado deseado, Argo CD lo reconcilia y
+  Argo Rollouts gobierna la publicaci&oacute;n. Mezclar la sincronizaci&oacute;n autom&aacute;tica con cambios imperativos
+  (<code>set image</code>, <code>undo</code>) produce conflictos, como se comprob&oacute; en la incidencia 2.</li>
+</ul>
+
+<h3>10.2 Trabajo futuro</h3>
+<ul>
+  <li>Agregar <b>AnalysisTemplates</b> con Prometheus (tasa de errores, latencia) para promover o abortar
+  autom&aacute;ticamente seg&uacute;n m&eacute;tricas.</li>
+  <li>Integrar Argo CD con <code>ignoreDifferences</code> para que los Rollouts se administren por GitOps sin perder
+  la capacidad de promoci&oacute;n manual.</li>
+  <li>Configurar notificaciones (Slack/Correo) cuando un Rollout entra en pausa o queda <i>Degraded</i>.</li>
+  <li>Migrar el reparto a una malla de servicios (Istio/Linkerd) para pesos por petici&oacute;n sin depender de NGINX.</li>
+  <li>Automatizar las capturas y las pruebas con un pipeline que ejecute el canario y valide los pesos.</li>
+</ul>
+
+<h2 class="pagebreak">Anexo A. Gu&iacute;a de reproducci&oacute;n desde cero</h2>
+
+<p>Esta gu&iacute;a permite que otra persona clone el repositorio y obtenga los mismos resultados. Est&aacute; pensada
+para Windows con PowerShell, pero los comandos de Kubernetes son id&eacute;nticos en Linux/macOS (solo cambia la
+instalaci&oacute;n de las herramientas).</p>
+
+<h3>A.1 Requisitos</h3>
+<ul>
+  <li>Docker Desktop (o Docker Engine) funcionando.</li>
+  <li><code>minikube</code> &ge; 1.30 y <code>kubectl</code> &ge; 1.28.</li>
+  <li>Plugin <code>kubectl-argo-rollouts</code> (binario en el <code>PATH</code>).</li>
+  <li>Git y un navegador.</li>
+  <li>4 GB de RAM libres y 2 CPUs para el cl&uacute;ster.</li>
+</ul>
+
+<h3>A.2 Clonar el repositorio</h3>
+<pre><code>git clone https://github.com/JustinGomezcoello/udla-argocd-gitops.git
+cd udla-argocd-gitops</code></pre>
+
+<h3>A.3 Levantar el cl&uacute;ster y el Ingress</h3>
+<pre><code>minikube start --cpus=2 --memory=4096
+minikube addons enable ingress
+kubectl get pods -n ingress-nginx      # esperar el controlador en Running
+kubectl get ingressclass               # debe existir "nginx"</code></pre>
+<p><b>Qu&eacute; observar:</b> el pod <code>ingress-nginx-controller</code> en <code>Running</code> y la clase
+<code>nginx</code>. <b>Por qu&eacute;:</b> sin el controlador, el peso del canario no se puede aplicar.</p>
+
+<h3>A.4 Instalar Argo Rollouts</h3>
+<pre><code>kubectl create namespace argo-rollouts
+kubectl apply -n argo-rollouts --server-side --force-conflicts `
+  -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml
+kubectl rollout status deploy/argo-rollouts -n argo-rollouts --timeout=180s
+kubectl get crd | Select-String "argoproj.io"</code></pre>
+<p><b>Por qu&eacute; <code>--server-side</code>:</b> evita el l&iacute;mite de tama&ntilde;o de la anotaci&oacute;n de
+<code>kubectl apply</code>. <b>Qu&eacute; observar:</b> cuatro CRD y el controlador en <code>Running</code>.</p>
+
+<h3>A.5 Instalar el plugin</h3>
+<pre><code># Windows (PowerShell)
+Invoke-WebRequest `
+  -Uri https://github.com/argoproj/argo-rollouts/releases/download/v1.10.2/kubectl-argo-rollouts-windows-amd64 `
+  -OutFile "$env:USERPROFILE\bin\kubectl-argo-rollouts.exe"
+$env:Path += ";$env:USERPROFILE\bin"
+kubectl argo rollouts version</code></pre>
+<p>En Linux/macOS se descarga <code>kubectl-argo-rollouts-linux-amd64</code> y se le da permiso de ejecuci&oacute;n.</p>
+
+<h3>A.6 Construir y cargar las dos im&aacute;genes</h3>
+<pre><code>docker build -t udla-web:1.0 -f app/Dockerfile app
+docker build -t udla-web:2.0 -f app-v2/Dockerfile app-v2
+minikube image load udla-web:1.0
+minikube image load udla-web:2.0
+minikube image ls | Select-String "udla"</code></pre>
+<p><b>Qu&eacute; observar:</b> dos IDs distintos. <b>Por qu&eacute;:</b> el canario debe cambiar de artefacto, no solo
+de etiqueta.</p>
+
+<h3>A.7 Aplicar namespace, servicios e Ingress</h3>
+<pre><code>kubectl apply -f rollouts/00-namespace.yml
+kubectl apply -f rollouts/10-servicios.yml
+kubectl apply -f rollouts/20-ingress.yml
+kubectl get svc,ingress -n streetwear-rollouts</code></pre>
+<p><b>Qu&eacute; observar:</b> cuatro NodePort (30090&ndash;30093) y el Ingress <code>streetwear-ingress</code>.</p>
+
+<h3>A.8 Aplicar los Rollouts y el medidor</h3>
+<pre><code>kubectl apply -f rollouts/30-rollout-canary.yml
+kubectl apply -f rollouts/40-rollout-bluegreen.yml
+kubectl apply -f rollouts/tests/medidor-trafico.yml
+kubectl get pods -n streetwear-rollouts -w</code></pre>
+<p><b>Qu&eacute; observar:</b> 5 pods del canario, 3 del Blue/Green y 1 del medidor, todos <code>Running</code> y
+<code>1/1</code>.</p>
+
+<h3>A.9 Ver la aplicaci&oacute;n</h3>
+<pre><code># Opcion 1: NodePort (requiere que el nodo sea accesible)
+minikube service streetwear-stable -n streetwear-rollouts --url
+# Opcion 2: port-forward (siempre funciona)
+kubectl port-forward -n streetwear-rollouts svc/streetwear-stable 8081:80</code></pre>
+<p>Abrir <code>http://127.0.0.1:8081/</code>. Debe verse la 1.0 (sin cinta morada). Si se usa ingreso por host, agregar
+<code>192.168.49.2 streetwear.local</code> al archivo <code>hosts</code>.</p>
+
+<h3>A.10 Ejecutar el canario</h3>
+<pre><code># Terminal 1: medidor en vivo
+kubectl logs -f deploy/medidor-trafico -n streetwear-rollouts
+
+# Terminal 2: iniciar
+kubectl argo rollouts set image streetwear-canary web=udla-web:2.0 -n streetwear-rollouts
+kubectl argo rollouts get rollout streetwear-canary -n streetwear-rollouts
+
+# Medir cada etapa (400 peticiones)
+kubectl exec deploy/medidor-trafico -n streetwear-rollouts -- sh -c `
+ 'c1=0;c2=0;i=0;while [ $i -lt 400 ]; do v=$(wget -q -O - --header=Host:streetwear.local http://ingress-nginx-controller.ingress-nginx.svc.cluster.local/version.txt); case $v in 2.0) c2=$((c2+1));; *) c1=$((c1+1));; esac; i=$((i+1)); done; echo v1=$c1 v2=$c2'
+
+# Promover etapa por etapa
+kubectl argo rollouts promote streetwear-canary -n streetwear-rollouts   # 40 %
+kubectl argo rollouts promote streetwear-canary -n streetwear-rollouts   # 60 %
+kubectl argo rollouts promote streetwear-canary -n streetwear-rollouts   # 80 %
+kubectl argo rollouts promote streetwear-canary -n streetwear-rollouts   # 100 %</code></pre>
+<p><b>Qu&eacute; observar:</b> despu&eacute;s de cada <code>promote</code>, el peso del Ingress
+(<code>canary-weight</code>) cambia y la medici&oacute;n se acerca a ese valor. Si se espera sin promover, la pausa
+avanza sola al cumplirse los 300 s.</p>
+
+<h3>A.11 Ejecutar el Blue/Green</h3>
+<pre><code>kubectl argo rollouts set image streetwear-bluegreen web=udla-web:2.0 -n streetwear-rollouts
+kubectl argo rollouts get rollout streetwear-bluegreen -n streetwear-rollouts
+# active debe responder 1.0 y preview 2.0
+kubectl argo rollouts promote streetwear-bluegreen -n streetwear-rollouts</code></pre>
+<p><b>Qu&eacute; observar:</b> antes de promover, solo el preview responde 2.0; despu&eacute;s de promover, el activo
+responde 2.0 y el entorno anterior se conserva 30 s.</p>
+
+<h3>A.12 Simular el fallo y hacer rollback</h3>
+<pre><code>kubectl argo rollouts set image streetwear-canary web=udla-web:9.9.9 -n streetwear-rollouts
+kubectl get pods -n streetwear-rollouts -l app=streetwear-canary
+kubectl argo rollouts abort streetwear-canary -n streetwear-rollouts
+kubectl argo rollouts undo streetwear-canary -n streetwear-rollouts
+kubectl argo rollouts promote --full streetwear-canary -n streetwear-rollouts
+kubectl argo rollouts get rollout streetwear-canary -n streetwear-rollouts</code></pre>
+<p><b>Qu&eacute; observar:</b> <code>ImagePullBackOff</code> en el pod nuevo, la versi&oacute;n estable intacta tras
+<code>abort</code>, y la vuelta a 1.0 tras <code>undo</code> + <code>promote --full</code>.</p>
+
+<h3>A.13 Limpieza</h3>
+<pre><code>kubectl delete namespace streetwear-rollouts
+minikube addons disable ingress
+minikube stop</code></pre>
+
+<h2 class="pagebreak">Anexo B. Checklist de condiciones y entregables</h2>
+
+<table class="compact">
+  <tr><th>#</th><th>Condici&oacute;n del taller</th><th>C&oacute;mo se cumple</th><th>Evidencia</th></tr>
+  <tr><td>1</td><td>Usar un <code>Rollout</code> en lugar de un <code>Deployment</code></td><td>Dos recursos <code>argoproj.io/v1alpha1 Rollout</code></td><td>Figuras 9, 10, 20, 24, 31</td></tr>
+  <tr><td>2</td><td>Canario con incrementos del 20 %</td><td><code>setWeight</code> 20, 40, 60 y 80</td><td>Figuras 10, 12, 14, 16, 18</td></tr>
+  <tr><td>3</td><td>Pausas entre etapas</td><td><code>pause</code> despu&eacute;s de cada <code>setWeight</code></td><td>Figuras 10, 14, 16, 18</td></tr>
+  <tr><td>4</td><td>Pausa con duraci&oacute;n que permita validar cada versi&oacute;n</td><td><code>duration: 300s</code> (5 min) por etapa</td><td>Figura 10; medici&oacute;n en 13, 15, 17, 19</td></tr>
+  <tr><td>5</td><td>Im&aacute;genes distintas para v1 y v2</td><td><code>udla-web:1.0</code> y <code>udla-web:2.0</code></td><td>Figuras 5, 11, 22, 26</td></tr>
+  <tr><td>6</td><td>Mecanismo de promoci&oacute;n manual</td><td><code>kubectl argo rollouts promote</code> y <code>promote --full</code></td><td>Figuras 14, 16, 18, 27, 30</td></tr>
+  <tr><td>7</td><td>Demostrar rollback simulando un problema</td><td>Imagen <code>9.9.9</code> &rarr; <code>abort</code> &rarr; <code>undo</code></td><td>Figuras 28, 29, 30</td></tr>
+  <tr><td>8</td><td>Informe con evidencias</td><td>Este documento con 31 figuras</td><td>Figuras 1&ndash;31</td></tr>
+  <tr><td>9</td><td>Repositorio Git</td><td>https://github.com/JustinGomezcoello/udla-argocd-gitops</td><td>Carpetas <code>rollouts/</code>, <code>app-v2/</code>, <code>evidencias-rollouts/</code></td></tr>
+</table>
+
+<h2>Anexo C. &Iacute;ndice de evidencias</h2>
+<table class="compact">
+  <tr><th>Figura</th><th>Archivo</th><th>Qu&eacute; demuestra</th></tr>
+  <tr><td>1</td><td>01-entorno-y-versiones.png</td><td>kubectl, nodo Ready, IngressClass nginx</td></tr>
+  <tr><td>2</td><td>02-argo-rollouts-instalado.png</td><td>Controlador y CRD instalados</td></tr>
+  <tr><td>3</td><td>03-plugin-y-estado-inicial.png</td><td>Plugin v1.10.2 y estado inicial</td></tr>
+  <tr><td>4</td><td>04-estructura-repo.png</td><td>Manifiestos y c&oacute;digo v2</td></tr>
+  <tr><td>5</td><td>05-imagenes-v1-v2.png</td><td>Dos im&aacute;genes con IDs distintos</td></tr>
+  <tr><td>6</td><td>06-servicios-e-ingress.png</td><td>Servicios NodePort e Ingress</td></tr>
+  <tr><td>7</td><td>07-selectores-hash-endpoints.png</td><td>Hash inyectado y endpoints</td></tr>
+  <tr><td>8</td><td>08-app-v1-estable.png</td><td>Aplicaci&oacute;n 1.0</td></tr>
+  <tr><td>9</td><td>09-get-rollout-inicial.png</td><td>Rollout revisi&oacute;n 1, 5/5</td></tr>
+  <tr><td>10</td><td>10-describe-rollout-pasos.png</td><td>Pasos y pausas de la estrategia</td></tr>
+  <tr><td>11</td><td>11-set-image-canary-20.png</td><td>Cambio a 2.0, revisi&oacute;n 2</td></tr>
+  <tr><td>12</td><td>12-ingress-canario-peso-20.png</td><td>Anotaci&oacute;n canary-weight 20</td></tr>
+  <tr><td>13</td><td>13-medidor-20-porciento.png</td><td>Tr&aacute;fico real ~20 %</td></tr>
+  <tr><td>14</td><td>14-promote-40.png</td><td>Promoci&oacute;n manual a 40 %</td></tr>
+  <tr><td>15</td><td>15-medidor-40-porciento.png</td><td>Tr&aacute;fico real ~40 %</td></tr>
+  <tr><td>16</td><td>16-promote-60.png</td><td>Promoci&oacute;n manual a 60 %</td></tr>
+  <tr><td>17</td><td>17-medidor-60-porciento.png</td><td>Tr&aacute;fico real ~60 %</td></tr>
+  <tr><td>18</td><td>18-promote-80.png</td><td>Promoci&oacute;n manual a 80 %</td></tr>
+  <tr><td>19</td><td>19-medidor-80-porciento.png</td><td>Tr&aacute;fico real ~80 %</td></tr>
+  <tr><td>20</td><td>20-canario-100-porciento.png</td><td>Canario completado</td></tr>
+  <tr><td>21</td><td>21-estable-2.0-y-trafico-100.png</td><td>Estable 2.0 y tr&aacute;fico 100 %</td></tr>
+  <tr><td>22</td><td>22-app-v2-estable.png</td><td>Interfaz 2.0</td></tr>
+  <tr><td>23</td><td>23-revisiones-canario.png</td><td>Historial de revisiones</td></tr>
+  <tr><td>24</td><td>24-bluegreen-set-image-2.0.png</td><td>Blue/Green con preview</td></tr>
+  <tr><td>25</td><td>25-bluegreen-active-vs-preview.png</td><td>active=1.0, preview=2.0</td></tr>
+  <tr><td>26</td><td>26-app-v2-en-preview.png</td><td>2.0 en preview</td></tr>
+  <tr><td>27</td><td>27-bluegreen-promote.png</td><td>Promoci&oacute;n y cambio de tr&aacute;fico</td></tr>
+  <tr><td>28</td><td>28-imagen-rota-9.9.9.png</td><td>Falla simulada</td></tr>
+  <tr><td>29</td><td>29-abort.png</td><td>Abort y vuelta a estable</td></tr>
+  <tr><td>30</td><td>30-undo-a-version-anterior.png</td><td>Undo a 1.0</td></tr>
+  <tr><td>31</td><td>31-estado-final.png</td><td>Estado final</td></tr>
+</table>
+
+<h2>Anexo D. Glosario</h2>
+<table class="compact">
+  <tr><th>T&eacute;rmino</th><th>Significado</th></tr>
+  <tr><td>Despliegue progresivo</td><td>Publicar una versi&oacute;n de forma gradual, observando su comportamiento antes de exponerla a todos.</td></tr>
+  <tr><td>Canario</td><td>Estrategia que env&iacute;a un porcentaje peque&ntilde;o de tr&aacute;fico a la versi&oacute;n nueva y lo aumenta por etapas.</td></tr>
+  <tr><td>Blue/Green</td><td>Estrategia que mantiene dos entornos completos y cambia el tr&aacute;fico de uno a otro de golpe.</td></tr>
+  <tr><td>Rollout</td><td>Recurso de Argo Rollouts que reemplaza al Deployment y a&ntilde;ade pasos, pausas y promoci&oacute;n.</td></tr>
+  <tr><td>ReplicaSet</td><td>Objeto que mantiene un n&uacute;mero de pods de una misma plantilla; cada versi&oacute;n tiene el suyo.</td></tr>
+  <tr><td>Pod template hash</td><td>Etiqueta que identifica la plantilla de un ReplicaSet; Argo la inyecta en los servicios.</td></tr>
+  <tr><td>setWeight</td><td>Paso que fija el porcentaje de tr&aacute;fico hacia la versi&oacute;n nueva.</td></tr>
+  <tr><td>pause</td><td>Paso que detiene el avance para validar; con <code>duration</code> es una ventana m&aacute;xima.</td></tr>
+  <tr><td>promote</td><td>Comando que aprueba el paso actual y avanza.</td></tr>
+  <tr><td>abort</td><td>Comando que cancela el despliegue y devuelve el tr&aacute;fico a la versi&oacute;n estable.</td></tr>
+  <tr><td>undo</td><td>Comando que revierte la plantilla a una revisi&oacute;n anterior.</td></tr>
+  <tr><td>canary-weight</td><td>Anotaci&oacute;n de NGINX que indica el porcentaje de tr&aacute;fico al servicio canario.</td></tr>
+  <tr><td>previewService</td><td>Servicio que recibe solo el tr&aacute;fico de validaci&oacute;n en Blue/Green.</td></tr>
+  <tr><td>activeService</td><td>Servicio que recibe el tr&aacute;fico real en Blue/Green.</td></tr>
+  <tr><td>ImagePullBackOff</td><td>Estado de un pod cuya imagen no se puede descargar.</td></tr>
+</table>
+
+<h2>Anexo E. Chuleta de comandos</h2>
+<pre><code># Ver estado
+kubectl argo rollouts list rollouts -n streetwear-rollouts
+kubectl argo rollouts get rollout streetwear-canary -n streetwear-rollouts
+kubectl argo rollouts get rollout streetwear-bluegreen -n streetwear-rollouts
+
+# Cambiar de version (crea revision)
+kubectl argo rollouts set image streetwear-canary web=udla-web:2.0 -n streetwear-rollouts
+
+# Promocionar
+kubectl argo rollouts promote streetwear-canary -n streetwear-rollouts
+kubectl argo rollouts promote --full streetwear-canary -n streetwear-rollouts
+
+# Cancelar / revertir
+kubectl argo rollouts abort streetwear-canary -n streetwear-rollouts
+kubectl argo rollouts undo streetwear-canary -n streetwear-rollouts
+kubectl argo rollouts undo streetwear-canary -n streetwear-rollouts --to-revision=2
+
+# Ver el peso que NGINX esta aplicando
+kubectl get ingress streetwear-canary-streetwear-ingress-canary `
+  -n streetwear-rollouts `
+  -o jsonpath="{.metadata.annotations.nginx\.ingress\.kubernetes\.io/canary-weight}"
+
+# Medir trafico real (400 peticiones)
+kubectl exec deploy/medidor-trafico -n streetwear-rollouts -- sh -c `
+ 'c1=0;c2=0;i=0;while [ $i -lt 400 ]; do v=$(wget -q -O - --header=Host:streetwear.local http://ingress-nginx-controller.ingress-nginx.svc.cluster.local/version.txt); case $v in 2.0) c2=$((c2+1));; *) c1=$((c1+1));; esac; i=$((i+1)); done; echo v1=$c1 v2=$c2'
+
+# Ver el reparto continuo
+kubectl logs -f deploy/medidor-trafico -n streetwear-rollouts
+
+# Ver revisiones y pods
+kubectl get rs -n streetwear-rollouts -l app=streetwear-canary `
+  -o custom-columns=NAME:.metadata.name,REV:.metadata.annotations.rollout\.argoproj\.io/revision,IMAGE:.spec.template.spec.containers[0].image</code></pre>
+
+<footer>
+  Taller Argo Rollouts &middot; Procesos de Software ISWZ3205 &middot; Justin Gomezcoello &middot; 2 de diciembre de 2026<br />
+  Repositorio: https://github.com/JustinGomezcoello/udla-argocd-gitops
+</footer>
+
+</body>
+</html>

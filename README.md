@@ -8,6 +8,19 @@
 
 ---
 
+> **Este repositorio contiene dos actividades de la misma asignatura.**
+>
+> | Actividad | Carpeta | Informe |
+> |---|---|---|
+> | 1. Automatización de la configuración continua (Argo CD) | `k8s/`, `argocd/` | `informe/informe.pdf` |
+> | 2. Taller Argo Rollouts (despliegue progresivo) | `rollouts/`, `app-v2/` | `informe-rollouts/informe-rollouts.pdf` |
+>
+> Las secciones 1–13 documentan la **actividad 1**. La **sección 14** documenta el
+> taller de Argo Rollouts (canario, Blue/Green, promoción manual y rollback). Los
+> artefactos de la actividad 1 no fueron modificados.
+
+---
+
 ## 1. Descripción
 
 Este repositorio implementa un flujo **GitOps** completo: el repositorio Git es la
@@ -271,3 +284,184 @@ desviaciones (selfHeal).
 ## 13. Repositorio
 
 <https://github.com/JustinGomezcoello/udla-argocd-gitops>
+
+---
+
+# Taller 2 — Despliegue progresivo con Argo Rollouts
+
+## 14. Despliegue progresivo (Canary y Blue/Green)
+
+### 14.1 Qué se implementó
+
+Sobre la **misma aplicación streetwear** de la actividad 1 se implementaron dos
+estrategias de entrega progresiva con **Argo Rollouts**:
+
+| Estrategia | Recurso | Comportamiento |
+|---|---|---|
+| **Canary** | `streetwear-canary` | 5 réplicas; pesos **20 → 40 → 60 → 80 %** con una pausa de validación de **300 s** por etapa y promoción manual. |
+| **Blue/Green** | `streetwear-bluegreen` | 3 réplicas activas + 2 de preview; `autoPromotionEnabled: false`, por lo que el tráfico solo cambia con `promote`. |
+
+El reparto de tráfico **no es simulado**: se habilitó el addon `ingress` de minikube
+(NGINX) y Argo Rollouts clona el Ingress estable escribiendo la anotación
+`nginx.ingress.kubernetes.io/canary-weight`. Un pod medidor independiente
+(`medidor-trafico`) envía 400 peticiones reales por etapa y cuenta cuántas respondió
+cada versión, de modo que el porcentaje queda demostrado con números.
+
+Se publicaron **dos imágenes distintas**: `udla-web:1.0` (estética original, con
+`/version.txt` y cabecera `X-App-Version`) y `udla-web:2.0` (cinta violeta
+«V2.0 · Nueva colección», acentos morados), construida desde `app-v2/`.
+
+Finalmente se **simula una falla** desplegando la imagen inexistente `udla-web:9.9.9`,
+se ejecuta `abort` y se vuelve a la versión anterior con `undo`.
+
+### 14.2 Estructura añadida
+
+```
+udla-argocd-gitops/
+├── app/                          # v1.0 (se añadió /version.txt y X-App-Version)
+├── app-v2/                       # v2.0: misma app con identidad visual morada
+├── rollouts/
+│   ├── 00-namespace.yml          # streetwear-rollouts (aislado de streetwear-lab)
+│   ├── 10-servicios.yml          # stable, canary, bg-active, bg-preview (NodePort)
+│   ├── 20-ingress.yml            # streetwear-ingress (host streetwear.local)
+│   ├── 30-rollout-canary.yml     # Rollout canario 20/40/60/80 + pausas de 300 s
+│   ├── 40-rollout-bluegreen.yml  # Rollout Blue/Green con promoción manual
+│   └── tests/medidor-trafico.yml # Deployment httpd que mide el reparto real
+├── evidencias-rollouts/          # 31 capturas del taller
+└── informe-rollouts/
+    ├── informe.html
+    └── informe-rollouts.pdf      # informe completo (36 páginas, 31 figuras)
+```
+
+### 14.3 Requisitos adicionales
+
+| Herramienta | Versión usada |
+|---|---|
+| Argo Rollouts (controlador) | v1.10.2 |
+| Plugin `kubectl-argo-rollouts` | v1.10.2 |
+| NGINX Ingress (addon `ingress`) | incluido en minikube |
+
+> La instalación de los CRD requiere `kubectl apply --server-side --force-conflicts`:
+> los esquemas OpenAPI superan el límite de 262 144 bytes de la anotación
+> `last-applied-configuration`.
+
+### 14.4 Puesta en marcha
+
+```bash
+# 1. Clúster e Ingress
+minikube start --cpus=2 --memory=4096
+minikube addons enable ingress
+kubectl get ingressclass            # debe existir "nginx"
+
+# 2. Controlador de Argo Rollouts
+kubectl create namespace argo-rollouts
+kubectl apply -n argo-rollouts --server-side --force-conflicts \
+  -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml
+kubectl rollout status deploy/argo-rollouts -n argo-rollouts --timeout=180s
+
+# 3. Imágenes
+docker build -t udla-web:1.0 -f app/Dockerfile app
+docker build -t udla-web:2.0 -f app-v2/Dockerfile app-v2
+minikube image load udla-web:1.0
+minikube image load udla-web:2.0
+
+# 4. Manifiestos (el orden importa: namespace → servicios → ingress → rollouts)
+kubectl apply -f rollouts/00-namespace.yml
+kubectl apply -f rollouts/10-servicios.yml
+kubectl apply -f rollouts/20-ingress.yml
+kubectl apply -f rollouts/30-rollout-canary.yml
+kubectl apply -f rollouts/40-rollout-bluegreen.yml
+kubectl apply -f rollouts/tests/medidor-trafico.yml
+
+# 5. Ver estado
+kubectl argo rollouts list rollouts -n streetwear-rollouts
+kubectl argo rollouts get rollout streetwear-canary -n streetwear-rollouts
+```
+
+### 14.5 Ejecutar el canario
+
+```bash
+# Terminal 1: reparto en vivo
+kubectl logs -f deploy/medidor-trafico -n streetwear-rollouts
+
+# Terminal 2: iniciar el canario (crea la revisión 2)
+kubectl argo rollouts set image streetwear-canary web=udla-web:2.0 -n streetwear-rollouts
+
+# Medir el peso real (400 peticiones al Ingress)
+kubectl exec deploy/medidor-trafico -n streetwear-rollouts -- sh -c \
+ 'c1=0;c2=0;i=0;while [ $i -lt 400 ]; do v=$(wget -q -O - --header=Host:streetwear.local http://ingress-nginx-controller.ingress-nginx.svc.cluster.local/version.txt); case $v in 2.0) c2=$((c2+1));; *) c1=$((c1+1));; esac; i=$((i+1)); done; echo v1=$c1 v2=$c2'
+
+# Promover etapa por etapa: 40 %, 60 %, 80 %, 100 %
+kubectl argo rollouts promote streetwear-canary -n streetwear-rollouts
+```
+
+**Resultado medido:** 22,3 % → 39,0 % → 58,8 % → 83,5 % → 100 %, siguiendo los pesos
+20/40/60/80/100.
+
+### 14.6 Ejecutar el Blue/Green
+
+```bash
+kubectl argo rollouts set image streetwear-bluegreen web=udla-web:2.0 -n streetwear-rollouts
+kubectl argo rollouts get rollout streetwear-bluegreen -n streetwear-rollouts
+# active responde 1.0 y preview responde 2.0; el tráfico real NO cambió
+kubectl argo rollouts promote streetwear-bluegreen -n streetwear-rollouts
+```
+
+### 14.7 Simular la falla y hacer rollback
+
+```bash
+kubectl argo rollouts set image streetwear-canary web=udla-web:9.9.9 -n streetwear-rollouts
+kubectl get pods -n streetwear-rollouts -l app=streetwear-canary   # ImagePullBackOff
+kubectl argo rollouts abort streetwear-canary -n streetwear-rollouts
+kubectl argo rollouts undo streetwear-canary -n streetwear-rollouts
+kubectl argo rollouts promote --full streetwear-canary -n streetwear-rollouts
+```
+
+### 14.8 Decisión de diseño: Argo CD no sincroniza los Rollouts
+
+Argo CD sigue administrando la actividad 1, pero **no** los Rollouts de este taller.
+Si los sincronizara, revertiría los cambios hechos con `set image` / `undo` y
+pelearía con el controlador (se comprobó: un `kubectl apply` del manifiesto devolvió la
+imagen de 2.0 a 1.0). Para producción la alternativa es declarar `ignoreDifferences`
+sobre `spec.template.spec.containers[].image` y las anotaciones del Ingress canario, o
+usar `managedFieldsManagers`.
+
+### 14.9 Evidencias (31 capturas)
+
+| # | Archivo | Qué demuestra |
+|---|---|---|
+| 01 | `01-entorno-y-versiones.png` | `kubectl`, nodo `Ready` e IngressClass `nginx` |
+| 02 | `02-argo-rollouts-instalado.png` | Controlador y CRD de Argo Rollouts |
+| 03 | `03-plugin-y-estado-inicial.png` | Plugin v1.10.2 y Rollouts en revisión 1 |
+| 04 | `04-estructura-repo.png` | Manifiestos de `rollouts/` y código de `app-v2/` |
+| 05 | `05-imagenes-v1-v2.png` | Dos imágenes con IDs distintos |
+| 06 | `06-servicios-e-ingress.png` | Cuatro NodePort e Ingress |
+| 07 | `07-selectores-hash-endpoints.png` | Hash inyectado en los selectores |
+| 08 | `08-app-v1-estable.png` | Aplicación 1.0 en el navegador |
+| 09 | `09-get-rollout-inicial.png` | Rollout en revisión 1, 5/5 pods |
+| 10 | `10-describe-rollout-pasos.png` | Pasos, pausas y `trafficRouting` |
+| 11 | `11-set-image-canary-20.png` | `set image` 2.0 y creación de la revisión 2 |
+| 12 | `12-ingress-canario-peso-20.png` | Ingress clonado con `canary-weight: 20` |
+| 13 | `13-medidor-20-porciento.png` | Tráfico real 311/89 (22,3 %) |
+| 14 | `14-promote-40.png` | Promoción manual a 40 % |
+| 15 | `15-medidor-40-porciento.png` | Tráfico real 244/156 (39,0 %) |
+| 16 | `16-promote-60.png` | Promoción manual a 60 % |
+| 17 | `17-medidor-60-porciento.png` | Tráfico real 165/235 (58,8 %) |
+| 18 | `18-promote-80.png` | Promoción manual a 80 % |
+| 19 | `19-medidor-80-porciento.png` | Tráfico real 66/334 (83,5 %) |
+| 20 | `20-canario-100-porciento.png` | Canario completado, 8/8 |
+| 21 | `21-estable-2.0-y-trafico-100.png` | Estable en 2.0 y tráfico 400/400 |
+| 22 | `22-app-v2-estable.png` | Interfaz 2.0 en el navegador |
+| 23 | `23-revisiones-canario.png` | Historial de revisiones |
+| 24 | `24-bluegreen-set-image-2.0.png` | Blue/Green con preview y `BlueGreenPause` |
+| 25 | `25-bluegreen-active-vs-preview.png` | `active=1.0`, `preview=2.0` |
+| 26 | `26-app-v2-en-preview.png` | 2.0 validada en el preview |
+| 27 | `27-bluegreen-promote.png` | Promoción y cambio de tráfico |
+| 28 | `28-imagen-rota-9.9.9.png` | Falla simulada (`ImagePullBackOff`) |
+| 29 | `29-abort.png` | `abort` y vuelta a la versión estable |
+| 30 | `30-undo-a-version-anterior.png` | `undo` a 1.0 + `promote --full` |
+| 31 | `31-estado-final.png` | Estado final del taller |
+
+Todas se explican en `informe-rollouts/informe-rollouts.pdf`, cuyo **Anexo A** contiene
+la guía de reproducción paso a paso y el **Anexo B** el checklist de las 7 condiciones
+de la consigna.

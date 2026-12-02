@@ -1,0 +1,13 @@
+# Namespace exclusivo del taller de despliegue progresivo.
+# Se separa de streetwear-lab (taller anterior) para que el HPA y el
+# Deployment de ese laboratorio no interfieran con los pesos del canario:
+# el numero de replicas de un Rollout determina la disponibilidad y, si un
+# HPA lo cambiara por debajo, el controlador de Rollouts no podria mantener
+# la proporcion de trafico declarada.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: streetwear-rollouts
+  labels:
+    app.kubernetes.io/part-of: udla-progressive-delivery
+    udla/proposito: taller-argo-rollouts

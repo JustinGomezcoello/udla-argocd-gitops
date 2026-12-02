@@ -1,0 +1,38 @@
+# ---------------------------------------------------------------------------
+# Ingress "estable" del canario.
+#
+# Argo Rollouts necesita un Ingress estable para poder inyectar el peso.
+# A partir de este objeto, el controlador crea y mantiene un segundo
+# Ingress llamado streetwear-ingress-canary, con las anotaciones:
+#
+#   nginx.ingress.kubernetes.io/canary: "true"
+#   nginx.ingress.kubernetes.io/canary-weight: "<peso actual>"
+#
+# NGINX reparte el porcentaje indicado hacia el servicio canary y el resto
+# hacia el servicio estable. Sin un controlador de ingress (o una malla de
+# servicios) el peso no se puede aplicar: solo se podria aproximar
+# escalando Pods, que es lo que se explica en el informe.
+# ---------------------------------------------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: streetwear-ingress
+  namespace: streetwear-rollouts
+  labels:
+    app: streetwear-canary
+  annotations:
+    # El laboratorio no usa TLS: se evita que NGINX redirija a HTTPS.
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: streetwear.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: streetwear-stable
+                port:
+                  number: 80

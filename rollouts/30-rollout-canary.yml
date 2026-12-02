@@ -1,0 +1,106 @@
+# ---------------------------------------------------------------------------
+# Rollout CANARIO: v1 (estable) -> v2 (nueva) en incrementos del 20 %
+#
+# Un Rollout es un recurso propio de Argo Rollouts
+# (argoproj.io/v1alpha1). Reemplaza al Deployment porque agrega algo que
+# el Deployment no tiene: pasos, pausas, analisis y promocion/rollback
+# controlados. Por debajo sigue creando ReplicaSets, igual que un
+# Deployment, por lo que no cambia la forma de empaquetar la aplicacion.
+# ---------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: streetwear-canary
+  namespace: streetwear-rollouts
+  labels:
+    app: streetwear-canary
+    app.kubernetes.io/part-of: udla-progressive-delivery
+spec:
+  # 5 replicas: permiten que 20 % sean 1 Pod, 40 % 2 Pods, etc. Es un
+  # numero que hace visible la progresion en la salida del comando.
+  replicas: 5
+  revisionHistoryLimit: 5
+
+  # Si la version nueva no logra avanzar en 5 minutos, el Rollout queda
+  # marcado como Degraded en lugar de esperar indefinidamente.
+  progressDeadlineSeconds: 300
+
+  selector:
+    matchLabels:
+      app: streetwear-canary
+
+  template:
+    metadata:
+      labels:
+        app: streetwear-canary
+    spec:
+      containers:
+        - name: web
+          # Version inicial (estable). El cambio a udla-web:2.0 se hace con
+          # `kubectl argo rollouts set image`, que crea una revision nueva.
+          image: udla-web:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 320Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+  strategy:
+    canary:
+      # Dos servicios con el mismo selector base: el controlador agrega la
+      # etiqueta rollouts-pod-template-hash a cada uno para separar el
+      # trafico estable del trafico canario.
+      stableService: streetwear-stable
+      canaryService: streetwear-canary
+
+      # Reparto real de trafico: NGINX Ingress aplica el peso sobre el
+      # Ingress canario que el controlador clona del estable.
+      trafficRouting:
+        nginx:
+          stableIngress: streetwear-ingress
+          annotationPrefix: nginx.ingress.kubernetes.io
+
+      maxSurge: 1
+      maxUnavailable: 0
+
+      # Pasos del despliegue progresivo.
+      #   setWeight: porcentaje de trafico que va a la version nueva.
+      #   pause.duration: ventana de validacion; puede acortarse con
+      #                   `kubectl argo rollouts promote`.
+      # Despues del ultimo paso, Argo Rollouts lleva el peso al 100 %
+      # automaticamente si la promocion ya fue aprobada.
+      steps:
+        - setWeight: 20
+        - pause:
+            duration: 300s
+        - setWeight: 40
+        - pause:
+            duration: 300s
+        - setWeight: 60
+        - pause:
+            duration: 300s
+        - setWeight: 80
+        - pause:
+            duration: 300s

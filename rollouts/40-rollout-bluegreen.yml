@@ -1,0 +1,80 @@
+# ---------------------------------------------------------------------------
+# Rollout BLUE / GREEN: dos entornos completos, cambio instantaneo
+#
+# - "Blue"  = version que atiende a los usuarios (activeService).
+# - "Green" = version nueva, levantada en paralelo (previewService).
+#
+# Con autoPromotionEnabled: false la version nueva NO reemplaza a la
+# anterior hasta que una persona ejecute:
+#     kubectl argo rollouts promote streetwear-bluegreen
+# Ese es el mecanismo de promocion manual de la estrategia.
+#
+# Diferencia con Canary: aqui no se reparte trafico entre versiones; se
+# valida la version nueva en un servicio aparte y luego se cambia el
+# trafico de golpe (o se descarta con abort, sin que el usuario lo note).
+# ---------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: streetwear-bluegreen
+  namespace: streetwear-rollouts
+  labels:
+    app: streetwear-bluegreen
+    app.kubernetes.io/part-of: udla-progressive-delivery
+spec:
+  replicas: 3
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 300
+
+  selector:
+    matchLabels:
+      app: streetwear-bluegreen
+
+  template:
+    metadata:
+      labels:
+        app: streetwear-bluegreen
+    spec:
+      containers:
+        - name: web
+          image: udla-web:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 320Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+
+  strategy:
+    blueGreen:
+      activeService: streetwear-bg-active
+      previewService: streetwear-bg-preview
+
+      # Clave de la estrategia: sin promocion automatica. El cambio de
+      # version queda esperando una decision humana.
+      autoPromotionEnabled: false
+
+      # Con 2 Pods basta para validar la version nueva antes de promover;
+      # al promover, el ReplicaSet activo se escala a las 3 replicas.
+      previewReplicaCount: 2
+
+      # Tiempo que se conserva el ReplicaSet anterior (por si se requiere
+      # volver atras de inmediato) antes de apagarlo.
+      scaleDownDelaySeconds: 30
